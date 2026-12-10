@@ -20,6 +20,7 @@ import {
   Trash2,
   User,
   X,
+  FileText,
 } from "lucide-react";
 import { formatPhone } from "@/lib/phone";
 import { CLIENT_STATUSES, DOC_TYPES, formatarDocumento } from "@/lib/clients";
@@ -236,6 +237,10 @@ export function ClientDrawer({
       return;
     const res = await fetch(`/api/clients/${cliente.id}`, { method: "DELETE" });
     if (res.ok) onDeleted(cliente.id);
+    else {
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      setErro(data.error ?? "Não foi possível excluir.");
+    }
   }
 
   function abrirContato(c: ClientContact | null) {
@@ -644,6 +649,25 @@ export function ClientDrawer({
                   <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-zinc-300">{cliente.notes}</p>
                 </section>
               )}
+
+              <section className="space-y-2">
+                <SectionTitle>Orçamentos</SectionTitle>
+                <div className="flex flex-wrap gap-2">
+                  <Link
+                    href={`/orcamentos/novo?cliente=${cliente.id}`}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-volt px-3.5 py-2 text-[12px] font-bold text-onvolt"
+                  >
+                    <FileText className="h-3.5 w-3.5" />
+                    Novo orçamento
+                  </Link>
+                  <Link
+                    href={`/orcamentos?cliente=${cliente.id}`}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.09] px-3.5 py-2 text-[12px] font-semibold text-zinc-300 hover:text-white"
+                  >
+                    Ver orçamentos
+                  </Link>
+                </div>
+              </section>
 
               <section className="space-y-2">
                 <SectionTitle>Origem</SectionTitle>

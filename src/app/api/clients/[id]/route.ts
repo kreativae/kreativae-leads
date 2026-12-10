@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { clientContacts, clients, leads } from "@/db/schema";
-import { asc, desc, eq } from "drizzle-orm";
+import { asc, desc, eq, sql } from "drizzle-orm";
 import { requireUser } from "@/lib/auth";
 import { garantirTabelasClientes } from "@/lib/garantir-colunas";
 import { lerCamposCliente } from "@/lib/clients";
@@ -71,6 +71,17 @@ export async function DELETE(_req: Request, ctx: Ctx) {
   if (auth.error) return auth.error;
   await garantirTabelasClientes();
   const { id } = await ctx.params;
+  // Orçamentos seguram o cliente (FK restrict): o histórico comercial não some junto.
+  const temOrcamento = await db
+    .execute<{ n: number }>(
+      sql`select 1 as n from information_schema.tables where table_name = 'quotes' and exists (select 1 from "quotes" where "client_id" = ${id})`,
+    )
+    .catch(() => ({ rows: [] }));
+  if (temOrcamento.rows.length)
+    return NextResponse.json(
+      { ok: false, error: "Este cliente tem orçamentos. Exclua-os ou marque o cliente como inativo." },
+      { status: 409 },
+    );
   const [removido] = await db.delete(clients).where(eq(clients.id, id)).returning({ id: clients.id });
   if (!removido) return NextResponse.json({ ok: false, error: "Cliente não encontrado." }, { status: 404 });
   return NextResponse.json({ ok: true });

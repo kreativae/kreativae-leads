@@ -9,7 +9,8 @@ export type LogSource =
   | "enrich_queue"
   | "wa_send"
   | "automation"
-  | "clients";
+  | "clients"
+  | "quotes";
 
 const RETENCAO_PADRAO_DIAS = 90;
 

@@ -1,0 +1,893 @@
+"use client";
+
+import { Suspense, use, useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowUp,
+  Check,
+  Copy,
+  Eye,
+  ExternalLink,
+  Loader2,
+  Mail,
+  MessageCircle,
+  Pencil,
+  Plus,
+  Save,
+  Trash2,
+  X,
+} from "lucide-react";
+import {
+  BILLINGS,
+  calcularTotais,
+  formatarMoeda,
+  lerValorEmCentavos,
+  numeroOrcamento,
+  vencido,
+  type Billing,
+  type DiscountType,
+} from "@/lib/quotes";
+import { STATUS_UI } from "@/lib/quotes-ui";
+import { QuoteDocument, type QuoteDocData } from "@/components/quote-document";
+
+interface ClienteOpt {
+  id: string;
+  name: string;
+  country: string;
+  email: string | null;
+  billingEmail: string | null;
+  whatsapp: string | null;
+}
+interface LinhaItem {
+  key: string;
+  description: string;
+  details: string;
+  quantity: string;
+  price: string; // como digitado
+  billing: Billing;
+}
+interface Form {
+  clientId: string;
+  title: string;
+  currency: "BRL" | "EUR";
+  validUntil: string;
+  discountType: DiscountType;
+  discount: string; // "10" (%) ou "500,00"
+  intro: string;
+  paymentTerms: string;
+  deliveryTerms: string;
+  notes: string;
+  items: LinhaItem[];
+}
+interface Meta {
+  id: string;
+  number: number;
+  status: string;
+  publicUrl: string;
+  createdAt: string;
+  sentAt: string | null;
+  viewedAt: string | null;
+  decidedAt: string | null;
+  decisionName: string | null;
+  decisionNote: string | null;
+  contactName: string | null;
+  contactEmail: string | null;
+}
+
+let seq = 0;
+const novaLinha = (p: Partial<LinhaItem> = {}): LinhaItem => ({
+  key: `l${++seq}`,
+  description: "",
+  details: "",
+  quantity: "1",
+  price: "",
+  billing: "one_time",
+  ...p,
+});
+
+function centavosParaTexto(c: number): string {
+  return (c / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function daquiA(dias: number): string {
+  const d = new Date(Date.now() + dias * 86_400_000);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function quando(d: string | null): string | null {
+  return d
+    ? new Date(d).toLocaleString("pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
+    : null;
+}
+
+const VAZIO: Form = {
+  clientId: "",
+  title: "",
+  currency: "BRL",
+  validUntil: daquiA(15),
+  discountType: "none",
+  discount: "",
+  intro: "",
+  paymentTerms: "50% na aprovação e 50% na entrega.",
+  deliveryTerms: "",
+  notes: "",
+  items: [novaLinha()],
+};
+
+const inputCls =
+  "w-full rounded-xl border border-white/[0.09] bg-ink px-3 py-2.5 text-[13.5px] text-zinc-100 outline-none transition-colors placeholder:text-zinc-600 focus:border-volt/50 disabled:opacity-60";
+const labelCls = "block text-[11.5px] font-semibold uppercase tracking-[0.14em] text-zinc-500";
+
+function Editor({ id }: { id: string }) {
+  const router = useRouter();
+  const sp = useSearchParams();
+  const novo = id === "novo";
+  const [clientes, setClientes] = useState<ClienteOpt[]>([]);
+  const [f, setF] = useState<Form | null>(novo ? { ...VAZIO, clientId: sp.get("cliente") ?? "" } : null);
+  const [meta, setMeta] = useState<Meta | null>(null);
+  const [sujo, setSujo] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  const [aviso, setAviso] = useState<{ tipo: "ok" | "erro"; texto: string } | null>(null);
+  const [previa, setPrevia] = useState(false);
+  const [ocupado, setOcupado] = useState<string | null>(null);
+  const [emailPara, setEmailPara] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch("/api/clients?status=active", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d: { clients?: ClienteOpt[] }) => setClientes(d.clients ?? []))
+      .catch(() => {});
+  }, []);
+
+  const carregar = useCallback(async () => {
+    if (novo) return;
+    const res = await fetch(`/api/quotes/${id}`, { cache: "no-store" });
+    const d = await res.json();
+    if (!d.ok) {
+      setAviso({ tipo: "erro", texto: d.error ?? "Orçamento não encontrado." });
+      return;
+    }
+    const q = d.quote;
+    setF({
+      clientId: q.clientId,
+      title: q.title,
+      currency: q.currency,
+      validUntil: q.validUntil ?? "",
+      discountType: q.discountType,
+      discount:
+        q.discountType === "percent"
+          ? String(q.discountValue / 100).replace(".", ",")
+          : q.discountType === "amount"
+            ? centavosParaTexto(q.discountValue)
+            : "",
+      intro: q.intro ?? "",
+      paymentTerms: q.paymentTerms ?? "",
+      deliveryTerms: q.deliveryTerms ?? "",
+      notes: q.notes ?? "",
+      items: (d.items as { description: string; details: string | null; quantity: number; unitPriceCents: number; billing: Billing }[]).map((i) =>
+        novaLinha({
+          description: i.description,
+          details: i.details ?? "",
+          quantity: String(i.quantity).replace(".", ","),
+          price: centavosParaTexto(i.unitPriceCents),
+          billing: i.billing,
+        }),
+      ),
+    });
+    setMeta({
+      id: q.id,
+      number: q.number,
+      status: q.status,
+      publicUrl: d.publicUrl,
+      createdAt: q.createdAt,
+      sentAt: q.sentAt,
+      viewedAt: q.viewedAt,
+      decidedAt: q.decidedAt,
+      decisionName: q.decisionName,
+      decisionNote: q.decisionNote,
+      contactName: d.contact?.name ?? null,
+      contactEmail: d.contact?.email ?? null,
+    });
+    setSujo(false);
+  }, [id, novo]);
+
+  useEffect(() => {
+    carregar();
+  }, [carregar]);
+
+  // Avisa antes de sair com alteração não salva.
+  useEffect(() => {
+    if (!sujo) return;
+    const h = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", h);
+    return () => window.removeEventListener("beforeunload", h);
+  }, [sujo]);
+
+  const travado = meta?.status === "approved" || meta?.status === "rejected";
+  const cliente = clientes.find((c) => c.id === f?.clientId) ?? null;
+
+  function set<K extends keyof Form>(k: K, v: Form[K]) {
+    setF((p) => (p ? { ...p, [k]: v } : p));
+    setSujo(true);
+  }
+  function setItem(key: string, patch: Partial<LinhaItem>) {
+    setF((p) => (p ? { ...p, items: p.items.map((i) => (i.key === key ? { ...i, ...patch } : i)) } : p));
+    setSujo(true);
+  }
+  function mover(idx: number, d: -1 | 1) {
+    setF((p) => {
+      if (!p) return p;
+      const items = [...p.items];
+      const j = idx + d;
+      if (j < 0 || j >= items.length) return p;
+      [items[idx], items[j]] = [items[j], items[idx]];
+      return { ...p, items };
+    });
+    setSujo(true);
+  }
+
+  const itensCalc = useMemo(
+    () =>
+      (f?.items ?? []).map((i) => ({
+        description: i.description.trim(),
+        details: i.details.trim() || null,
+        quantity: Number(i.quantity.replace(",", ".")) || 0,
+        unitPriceCents: lerValorEmCentavos(i.price) ?? 0,
+        billing: i.billing,
+      })),
+    [f?.items],
+  );
+  const descontoValor = useMemo(() => {
+    if (!f || f.discountType === "none") return 0;
+    if (f.discountType === "percent") return Math.round((Number(f.discount.replace(",", ".")) || 0) * 100);
+    return lerValorEmCentavos(f.discount) ?? 0;
+  }, [f]);
+  const totais = calcularTotais(itensCalc, { type: f?.discountType ?? "none", value: descontoValor });
+
+  async function salvar(): Promise<string | null> {
+    if (!f) return null;
+    setSalvando(true);
+    setAviso(null);
+    try {
+      const body = {
+        clientId: f.clientId,
+        title: f.title,
+        currency: f.currency,
+        validUntil: f.validUntil || null,
+        discountType: f.discountType,
+        discountValue: descontoValor,
+        intro: f.intro,
+        paymentTerms: f.paymentTerms,
+        deliveryTerms: f.deliveryTerms,
+        notes: f.notes,
+        items: itensCalc,
+      };
+      const res = await fetch(novo ? "/api/quotes" : `/api/quotes/${id}`, {
+        method: novo ? "POST" : "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const d = await res.json();
+      if (!d.ok) {
+        setAviso({ tipo: "erro", texto: d.error ?? "Não foi possível salvar." });
+        return null;
+      }
+      setSujo(false);
+      if (novo) {
+        router.replace(`/orcamentos/${d.quote.id}`);
+        return d.quote.id;
+      }
+      setAviso({ tipo: "ok", texto: "Salvo." });
+      await carregar();
+      return id;
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  async function acao(nome: string, fn: () => Promise<void>) {
+    setOcupado(nome);
+    setAviso(null);
+    try {
+      await fn();
+    } finally {
+      setOcupado(null);
+    }
+  }
+
+  async function enviarWhatsapp() {
+    await acao("wa", async () => {
+      if (sujo && !(await salvar())) return;
+      // Abre a aba já no clique (bloqueador de pop-up), aponta depois.
+      const aba = window.open("about:blank", "_blank");
+      const res = await fetch(`/api/quotes/${id}/send`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ channel: "whatsapp" }),
+      });
+      const d = await res.json();
+      if (!d.ok) {
+        aba?.close();
+        setAviso({ tipo: "erro", texto: d.error });
+        return;
+      }
+      if (aba) aba.location.href = d.waUrl;
+      else window.location.href = d.waUrl;
+      await carregar();
+    });
+  }
+
+  async function enviarEmail() {
+    if (emailPara === null) return;
+    await acao("email", async () => {
+      if (sujo && !(await salvar())) return;
+      const res = await fetch(`/api/quotes/${id}/send`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ channel: "email", to: emailPara }),
+      });
+      const d = await res.json();
+      if (!d.ok) {
+        setAviso({ tipo: "erro", texto: d.error });
+        return;
+      }
+      setEmailPara(null);
+      setAviso({ tipo: "ok", texto: `Enviado para ${d.to}.` });
+      await carregar();
+    });
+  }
+
+  async function mudarStatus(status: string) {
+    const rotulo = STATUS_UI[status]?.label.toLowerCase();
+    if ((status === "approved" || status === "rejected") && !confirm(`Registrar como ${rotulo} (decisão tomada fora do link)?`))
+      return;
+    await acao(status, async () => {
+      const res = await fetch(`/api/quotes/${id}/status`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      const d = await res.json();
+      if (!d.ok) setAviso({ tipo: "erro", texto: d.error });
+      await carregar();
+    });
+  }
+
+  async function duplicar() {
+    await acao("dup", async () => {
+      const res = await fetch(`/api/quotes/${id}/duplicate`, { method: "POST" });
+      const d = await res.json();
+      if (d.ok) router.push(`/orcamentos/${d.quote.id}`);
+      else setAviso({ tipo: "erro", texto: d.error });
+    });
+  }
+
+  async function excluir() {
+    if (!confirm("Excluir este orçamento? O link enviado ao cliente para de funcionar.")) return;
+    await acao("del", async () => {
+      const res = await fetch(`/api/quotes/${id}`, { method: "DELETE" });
+      if (res.ok) {
+        setSujo(false);
+        router.push("/orcamentos");
+      }
+    });
+  }
+
+  if (!f)
+    return (
+      <div className="flex justify-center py-20">
+        {aviso ? <p className="text-zinc-400">{aviso.texto}</p> : <Loader2 className="h-5 w-5 animate-spin text-volt" />}
+      </div>
+    );
+
+  const st = meta ? (STATUS_UI[meta.status] ?? STATUS_UI.draft) : STATUS_UI.draft;
+  const moeda = (c: number) => formatarMoeda(c, f.currency);
+
+  const previaData: QuoteDocData = {
+    number: meta?.number ?? 0,
+    title: f.title || "Sem título",
+    status: meta?.status ?? "draft",
+    currency: f.currency,
+    validUntil: f.validUntil || null,
+    discountType: f.discountType,
+    discountValue: descontoValor,
+    intro: f.intro || null,
+    paymentTerms: f.paymentTerms || null,
+    deliveryTerms: f.deliveryTerms || null,
+    notes: f.notes || null,
+    createdAt: meta?.createdAt ?? new Date().toISOString(),
+    sentAt: meta?.sentAt ?? null,
+    decidedAt: meta?.decidedAt ?? null,
+    decisionName: meta?.decisionName ?? null,
+    items: itensCalc.filter((i) => i.description),
+    client: {
+      name: cliente?.name ?? "Cliente",
+      legalName: null,
+      document: null,
+      docType: null,
+      email: null,
+      city: null,
+      state: null,
+      country: cliente?.country ?? "BR",
+    },
+    contactName: meta?.contactName ?? null,
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <Link
+            href="/orcamentos"
+            aria-label="Voltar"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/[0.09] text-zinc-400 hover:text-white"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </Link>
+          <div className="min-w-0">
+            <p className="font-mono text-[12px] text-zinc-500">
+              {meta ? numeroOrcamento(meta.number) : "Novo orçamento"}
+            </p>
+            <h1 className="truncate font-display text-2xl font-bold tracking-tight text-white">
+              {f.title || "Sem título"}
+            </h1>
+          </div>
+          <span className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${st.cls}`}>
+            {st.label}
+          </span>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setPrevia((v) => !v)}
+            className="inline-flex items-center gap-2 rounded-full border border-white/[0.09] px-4 py-2.5 text-[12.5px] font-semibold text-zinc-300 hover:text-white"
+          >
+            {previa ? <Pencil className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+            {previa ? "Editar" : "Pré-visualizar"}
+          </button>
+          {!travado && (
+            <button
+              type="button"
+              onClick={salvar}
+              disabled={salvando || (!sujo && !novo)}
+              className="inline-flex items-center gap-2 rounded-full bg-volt px-4 py-2.5 text-[12.5px] font-bold text-onvolt transition-transform hover:scale-[1.03] disabled:opacity-50 disabled:hover:scale-100"
+            >
+              {salvando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+              {novo ? "Criar orçamento" : sujo ? "Salvar" : "Salvo"}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {aviso && (
+        <p
+          role="status"
+          className={`rounded-xl border px-4 py-2.5 text-[13px] ${
+            aviso.tipo === "ok" ? "border-volt/30 text-volt" : "border-red-400/30 text-red-300"
+          }`}
+        >
+          {aviso.texto}
+        </p>
+      )}
+      {travado && (
+        <p className="rounded-xl border border-white/[0.09] px-4 py-2.5 text-[13px] text-zinc-400">
+          {meta?.status === "approved" ? "Aprovado" : "Recusado"} por {meta?.decisionName} em {quando(meta?.decidedAt ?? null)}
+          {meta?.decisionNote ? ` — “${meta.decisionNote}”` : ""}. Para mudar valores, duplique.
+        </p>
+      )}
+
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="min-w-0">
+          {previa ? (
+            <div className="rounded-2xl bg-[#e9ebe4] p-3 sm:p-6">
+              <QuoteDocument q={previaData} />
+            </div>
+          ) : (
+            <fieldset disabled={travado} className="space-y-5">
+              <section className="grid gap-4 rounded-2xl border border-white/[0.07] bg-panel p-5 sm:grid-cols-2">
+                <label className="sm:col-span-2">
+                  <span className={labelCls}>Cliente</span>
+                  <select
+                    value={f.clientId}
+                    onChange={(e) => {
+                      set("clientId", e.target.value);
+                      const c = clientes.find((x) => x.id === e.target.value);
+                      if (c && novo) set("currency", c.country === "PT" ? "EUR" : "BRL");
+                    }}
+                    className={`${inputCls} mt-1.5`}
+                  >
+                    <option value="">Escolha…</option>
+                    {clientes.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                  {clientes.length === 0 && (
+                    <span className="mt-1 block text-[12px] text-zinc-500">
+                      Nenhum cliente ativo. <Link href="/clientes" className="text-volt">Cadastre em Clientes</Link>.
+                    </span>
+                  )}
+                </label>
+                <label className="sm:col-span-2">
+                  <span className={labelCls}>Título</span>
+                  <input
+                    value={f.title}
+                    onChange={(e) => set("title", e.target.value)}
+                    placeholder="Ex.: Site institucional + identidade visual"
+                    className={`${inputCls} mt-1.5`}
+                  />
+                </label>
+                <label>
+                  <span className={labelCls}>Moeda</span>
+                  <select
+                    value={f.currency}
+                    onChange={(e) => set("currency", e.target.value as "BRL" | "EUR")}
+                    className={`${inputCls} mt-1.5`}
+                  >
+                    <option value="BRL">Real (R$)</option>
+                    <option value="EUR">Euro (€)</option>
+                  </select>
+                </label>
+                <label>
+                  <span className={labelCls}>Válido até</span>
+                  <input
+                    type="date"
+                    value={f.validUntil}
+                    onChange={(e) => set("validUntil", e.target.value)}
+                    className={`${inputCls} mt-1.5`}
+                  />
+                </label>
+                <label className="sm:col-span-2">
+                  <span className={labelCls}>Apresentação (opcional)</span>
+                  <textarea
+                    value={f.intro}
+                    onChange={(e) => set("intro", e.target.value)}
+                    rows={3}
+                    placeholder="Contexto do projeto, objetivo, o que está incluso…"
+                    className={`${inputCls} mt-1.5 resize-y`}
+                  />
+                </label>
+              </section>
+
+              <section className="rounded-2xl border border-white/[0.07] bg-panel p-5">
+                <p className="mb-3 font-display text-[15px] font-bold text-white">Itens</p>
+                <div className="space-y-3">
+                  {f.items.map((it, idx) => {
+                    const q = Number(it.quantity.replace(",", ".")) || 0;
+                    const p = lerValorEmCentavos(it.price) ?? 0;
+                    return (
+                      <div key={it.key} className="rounded-xl border border-white/[0.06] bg-ink/50 p-3">
+                        <div className="flex gap-2">
+                          <input
+                            value={it.description}
+                            onChange={(e) => setItem(it.key, { description: e.target.value })}
+                            placeholder="Descrição (ex.: Site 5 páginas)"
+                            aria-label={`Descrição do item ${idx + 1}`}
+                            className={`${inputCls} font-semibold`}
+                          />
+                          <div className="flex shrink-0 items-center">
+                            <button type="button" onClick={() => mover(idx, -1)} disabled={idx === 0} aria-label="Subir item" className="p-1.5 text-zinc-500 hover:text-white disabled:opacity-30">
+                              <ArrowUp className="h-3.5 w-3.5" />
+                            </button>
+                            <button type="button" onClick={() => mover(idx, 1)} disabled={idx === f.items.length - 1} aria-label="Descer item" className="p-1.5 text-zinc-500 hover:text-white disabled:opacity-30">
+                              <ArrowDown className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setF((s) => (s ? { ...s, items: s.items.length > 1 ? s.items.filter((x) => x.key !== it.key) : [novaLinha()] } : s));
+                                setSujo(true);
+                              }}
+                              aria-label="Remover item"
+                              className="p-1.5 text-zinc-500 hover:text-red-300"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                        <textarea
+                          value={it.details}
+                          onChange={(e) => setItem(it.key, { details: e.target.value })}
+                          placeholder="Detalhes (opcional)"
+                          aria-label={`Detalhes do item ${idx + 1}`}
+                          rows={1}
+                          className={`${inputCls} mt-2 resize-y text-[12.5px]`}
+                        />
+                        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-[90px_1fr_130px_1fr]">
+                          <input
+                            value={it.quantity}
+                            onChange={(e) => setItem(it.key, { quantity: e.target.value })}
+                            inputMode="decimal"
+                            aria-label="Quantidade"
+                            className={`${inputCls} text-right tabular-nums`}
+                          />
+                          <input
+                            value={it.price}
+                            onChange={(e) => setItem(it.key, { price: e.target.value })}
+                            onBlur={() => {
+                              const c = lerValorEmCentavos(it.price);
+                              if (c !== null) setItem(it.key, { price: centavosParaTexto(c) });
+                            }}
+                            inputMode="decimal"
+                            placeholder="Valor unitário"
+                            aria-label="Valor unitário"
+                            className={`${inputCls} text-right tabular-nums`}
+                          />
+                          <select
+                            value={it.billing}
+                            onChange={(e) => setItem(it.key, { billing: e.target.value as Billing })}
+                            aria-label="Cobrança"
+                            className={inputCls}
+                          >
+                            {BILLINGS.map((b) => (
+                              <option key={b.key} value={b.key}>
+                                {b.label}
+                              </option>
+                            ))}
+                          </select>
+                          <p className="flex items-center justify-end text-[13.5px] font-semibold tabular-nums text-zinc-200">
+                            {moeda(Math.round(q * p))}
+                            {BILLINGS.find((b) => b.key === it.billing)?.sufixo}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setF((s) => (s ? { ...s, items: [...s.items, novaLinha()] } : s));
+                    setSujo(true);
+                  }}
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-dashed border-white/15 px-4 py-2 text-[12.5px] font-semibold text-zinc-400 hover:border-volt/40 hover:text-volt"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Adicionar item
+                </button>
+              </section>
+
+              <section className="grid gap-4 rounded-2xl border border-white/[0.07] bg-panel p-5 sm:grid-cols-2">
+                <label>
+                  <span className={labelCls}>Pagamento</span>
+                  <textarea
+                    value={f.paymentTerms}
+                    onChange={(e) => set("paymentTerms", e.target.value)}
+                    rows={3}
+                    className={`${inputCls} mt-1.5 resize-y`}
+                  />
+                </label>
+                <label>
+                  <span className={labelCls}>Prazo e entrega</span>
+                  <textarea
+                    value={f.deliveryTerms}
+                    onChange={(e) => set("deliveryTerms", e.target.value)}
+                    rows={3}
+                    placeholder="Ex.: 20 dias úteis após o envio do conteúdo."
+                    className={`${inputCls} mt-1.5 resize-y`}
+                  />
+                </label>
+                <label className="sm:col-span-2">
+                  <span className={labelCls}>Observações</span>
+                  <textarea
+                    value={f.notes}
+                    onChange={(e) => set("notes", e.target.value)}
+                    rows={2}
+                    className={`${inputCls} mt-1.5 resize-y`}
+                  />
+                </label>
+              </section>
+            </fieldset>
+          )}
+        </div>
+
+        <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
+          <section className="rounded-2xl border border-white/[0.07] bg-panel p-5">
+            <p className="mb-3 font-display text-[15px] font-bold text-white">Totais</p>
+            <fieldset disabled={travado} className="mb-4 grid grid-cols-[1fr_110px] gap-2">
+              <select
+                value={f.discountType}
+                onChange={(e) => set("discountType", e.target.value as DiscountType)}
+                aria-label="Tipo de desconto"
+                className={inputCls}
+              >
+                <option value="none">Sem desconto</option>
+                <option value="percent">Desconto em %</option>
+                <option value="amount">Desconto em valor</option>
+              </select>
+              <input
+                value={f.discount}
+                onChange={(e) => set("discount", e.target.value)}
+                disabled={f.discountType === "none"}
+                inputMode="decimal"
+                placeholder={f.discountType === "percent" ? "%" : "0,00"}
+                aria-label="Valor do desconto"
+                className={`${inputCls} text-right`}
+              />
+            </fieldset>
+            <dl className="space-y-1.5 text-[13px]">
+              {totais.discountCents > 0 && (
+                <>
+                  <div className="flex justify-between text-zinc-400">
+                    <dt>Subtotal</dt>
+                    <dd className="tabular-nums">{moeda(totais.subtotalOneTimeCents)}</dd>
+                  </div>
+                  <div className="flex justify-between text-zinc-400">
+                    <dt>Desconto</dt>
+                    <dd className="tabular-nums">− {moeda(totais.discountCents)}</dd>
+                  </div>
+                </>
+              )}
+              <div className="flex items-baseline justify-between border-t border-white/[0.08] pt-2">
+                <dt className="font-semibold text-zinc-300">Projeto</dt>
+                <dd className="font-display text-xl font-bold tabular-nums text-white">
+                  {moeda(totais.totalOneTimeCents)}
+                </dd>
+              </div>
+              {totais.totalMonthlyCents > 0 && (
+                <div className="flex justify-between text-zinc-300">
+                  <dt>Mensal</dt>
+                  <dd className="font-semibold tabular-nums">{moeda(totais.totalMonthlyCents)}/mês</dd>
+                </div>
+              )}
+              {totais.totalYearlyCents > 0 && (
+                <div className="flex justify-between text-zinc-300">
+                  <dt>Anual</dt>
+                  <dd className="font-semibold tabular-nums">{moeda(totais.totalYearlyCents)}/ano</dd>
+                </div>
+              )}
+            </dl>
+          </section>
+
+          {meta && (
+            <section className="space-y-2 rounded-2xl border border-white/[0.07] bg-panel p-5">
+              <p className="mb-1 font-display text-[15px] font-bold text-white">Enviar</p>
+              <button
+                type="button"
+                onClick={enviarWhatsapp}
+                disabled={!!ocupado}
+                className="flex w-full items-center justify-center gap-2 rounded-full bg-volt px-4 py-2.5 text-[12.5px] font-bold text-onvolt disabled:opacity-60"
+              >
+                {ocupado === "wa" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MessageCircle className="h-3.5 w-3.5" />}
+                Mandar pelo WhatsApp
+              </button>
+              {emailPara === null ? (
+                <button
+                  type="button"
+                  onClick={() => setEmailPara(meta.contactEmail ?? cliente?.billingEmail ?? cliente?.email ?? "")}
+                  className="flex w-full items-center justify-center gap-2 rounded-full border border-white/[0.09] px-4 py-2.5 text-[12.5px] font-semibold text-zinc-300 hover:text-white"
+                >
+                  <Mail className="h-3.5 w-3.5" />
+                  Mandar por e-mail
+                </button>
+              ) : (
+                <div className="space-y-2 rounded-xl border border-white/[0.09] p-2">
+                  <input
+                    type="email"
+                    value={emailPara}
+                    onChange={(e) => setEmailPara(e.target.value)}
+                    placeholder="email@cliente.com"
+                    aria-label="E-mail do destinatário"
+                    autoFocus
+                    className={inputCls}
+                  />
+                  <div className="flex gap-2">
+                    <button type="button" onClick={() => setEmailPara(null)} className="flex-1 rounded-full border border-white/[0.09] py-2 text-[12px] text-zinc-400">
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={enviarEmail}
+                      disabled={!!ocupado}
+                      className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-volt py-2 text-[12px] font-bold text-onvolt disabled:opacity-60"
+                    >
+                      {ocupado === "email" && <Loader2 className="h-3 w-3 animate-spin" />}
+                      Enviar
+                    </button>
+                  </div>
+                </div>
+              )}
+              <div className="flex gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(meta.publicUrl);
+                    setAviso({ tipo: "ok", texto: "Link copiado." });
+                  }}
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-white/[0.09] py-2 text-[12px] font-semibold text-zinc-400 hover:text-white"
+                >
+                  <Copy className="h-3 w-3" />
+                  Copiar link
+                </button>
+                {meta.status !== "draft" && (
+                  <a
+                    href={meta.publicUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-white/[0.09] py-2 text-[12px] font-semibold text-zinc-400 hover:text-white"
+                  >
+                    <ExternalLink className="h-3 w-3" />
+                    Abrir / PDF
+                  </a>
+                )}
+              </div>
+              {meta.status === "draft" && (
+                <p className="text-[11.5px] text-zinc-500">
+                  O link só abre para o cliente depois de enviado (ou marcado como enviado).
+                </p>
+              )}
+            </section>
+          )}
+
+          {meta && (
+            <section className="rounded-2xl border border-white/[0.07] bg-panel p-5 text-[12.5px]">
+              <p className="mb-2 font-display text-[15px] font-bold text-white">Andamento</p>
+              <ul className="space-y-1.5 text-zinc-400">
+                <li>Criado {quando(meta.createdAt)}</li>
+                {meta.sentAt && <li>Enviado {quando(meta.sentAt)}</li>}
+                <li className={meta.viewedAt ? "text-zinc-200" : ""}>
+                  {meta.viewedAt ? `Cliente abriu ${quando(meta.viewedAt)}` : "Cliente ainda não abriu"}
+                </li>
+                {meta.decidedAt && (
+                  <li className={meta.status === "approved" ? "text-volt" : "text-red-300"}>
+                    {STATUS_UI[meta.status]?.label} {quando(meta.decidedAt)}
+                  </li>
+                )}
+                {meta.status === "sent" && vencido(f.validUntil || null) && (
+                  <li className="text-amber-300">Validade vencida</li>
+                )}
+              </ul>
+              <div className="mt-4 flex flex-wrap gap-2">
+                {meta.status === "draft" && (
+                  <button type="button" onClick={() => mudarStatus("sent")} disabled={!!ocupado} className="rounded-full border border-white/[0.09] px-3 py-1.5 text-[12px] text-zinc-300 hover:text-white">
+                    Marcar como enviado
+                  </button>
+                )}
+                {meta.status === "sent" && (
+                  <>
+                    <button type="button" onClick={() => mudarStatus("approved")} disabled={!!ocupado} className="inline-flex items-center gap-1 rounded-full border border-volt/30 px-3 py-1.5 text-[12px] text-volt">
+                      <Check className="h-3 w-3" /> Aprovado
+                    </button>
+                    <button type="button" onClick={() => mudarStatus("rejected")} disabled={!!ocupado} className="inline-flex items-center gap-1 rounded-full border border-red-400/30 px-3 py-1.5 text-[12px] text-red-300">
+                      <X className="h-3 w-3" /> Recusado
+                    </button>
+                  </>
+                )}
+                {travado && (
+                  <button type="button" onClick={() => mudarStatus("sent")} disabled={!!ocupado} className="rounded-full border border-white/[0.09] px-3 py-1.5 text-[12px] text-zinc-400 hover:text-white">
+                    Desfazer decisão
+                  </button>
+                )}
+              </div>
+              <div className="mt-4 flex gap-2 border-t border-white/[0.06] pt-4">
+                <button type="button" onClick={duplicar} disabled={!!ocupado} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full border border-white/[0.09] py-2 text-[12px] font-semibold text-zinc-400 hover:text-white">
+                  <Copy className="h-3 w-3" /> Duplicar
+                </button>
+                <button type="button" onClick={excluir} disabled={!!ocupado} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full border border-white/[0.09] py-2 text-[12px] font-semibold text-zinc-500 hover:border-red-400/40 hover:text-red-300">
+                  <Trash2 className="h-3 w-3" /> Excluir
+                </button>
+              </div>
+            </section>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+export default function OrcamentoPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  return (
+    <Suspense
+      fallback={
+        <div className="flex justify-center py-20">
+          <Loader2 className="h-5 w-5 animate-spin text-volt" />
+        </div>
+      }
+    >
+      <Editor key={id} id={id} />
+    </Suspense>
+  );
+}
