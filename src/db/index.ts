@@ -1,5 +1,6 @@
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
+import { normalizarSslMode } from "./connection-string";
 
 /*
  * A conexão nasce no primeiro uso, não no import: o `next build` importa as
@@ -21,7 +22,7 @@ export function getPool(): Pool {
   if (existente) return (poolLocal = existente);
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) throw new Error("DATABASE_URL is required");
-  poolLocal = new Pool({ connectionString: databaseUrl });
+  poolLocal = new Pool({ connectionString: normalizarSslMode(databaseUrl) });
   // Em dev o hot reload reimporta o módulo; reaproveita o pool.
   if (process.env.NODE_ENV !== "production") globalForDb.__arenaNextJsPostgresqlPool = poolLocal;
   return poolLocal;
