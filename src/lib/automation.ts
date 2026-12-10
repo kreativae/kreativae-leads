@@ -1,14 +1,15 @@
 import { db } from "@/db";
 import { conversations, leads, messages } from "@/db/schema";
 import { garantirColunasMensagens } from "@/lib/garantir-colunas";
-import { and, desc, eq } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import {
   getAutomationSettings,
+  getEnvioWa,
   getWaAccount,
   getWaAccountForLocale,
   type ResendConfig,
 } from "@/lib/settings-db";
-import { renderWaTemplateBody, sendWaText, sendWaTemplate } from "@/lib/whatsapp";
+import { sendWaText } from "@/lib/whatsapp";
 import { digitsOnly } from "@/lib/phone";
 import { sendEmail } from "@/lib/email";
 import { logEvent } from "@/lib/system-log";
@@ -65,12 +66,17 @@ export interface EnvioResult {
   semConversa: boolean;
 }
 
+/** {{empresa}} → nome do lead na primeira mensagem configurada por idioma. */
+export function renderWaTemplateBody(bodyTemplate: string, companyName: string): string {
+  return bodyTemplate.replaceAll("{{empresa}}", companyName);
+}
+
 /**
- * Texto livre so funciona dentro de uma conversa ja aberta. Sem conversa,
- * tenta abrir uma cold com o template aprovado da Meta pro idioma do lead
- * (configurado em Configurações → Automação); so se isso tambem nao der
- * (sem conta/template pro idioma, ou a Meta rejeitar o envio) e que devolve
- * `semConversa: true`, pra quem chamou decidir se cai pra e-mail.
+ * Pela Evolution não existe janela de 24h nem template: manda as partes
+ * direto. Usa a conta da conversa que já existe com o lead (pra continuar
+ * no mesmo número); sem conversa, a conta do idioma do lead, abrindo com a
+ * "primeira mensagem" configurada antes da abordagem. `semConversa: true`
+ * só quando não há conta nenhuma pra mandar — aí quem chamou cai pra e-mail.
  */
 export async function sendViaWhatsapp(
   lead: AutomationLead,
@@ -89,57 +95,84 @@ export async function sendViaWhatsapp(
       detail: "Mensagem ausente, ou WhatsApp do lead ausente.",
     };
 
-  const [convo] = await db
+  const [convoExistente] = await db
     .select()
     .from(conversations)
     .where(eq(conversations.leadId, lead.id))
     .orderBy(desc(conversations.lastMessageAt))
     .limit(1);
-  // A janela de 24h so abre quando o CLIENTE manda mensagem pra gente —
-  // ter uma linha em "conversations" nao significa nada sozinho, ja que ela
-  // tambem e criada quando SO a gente manda (ex.: o template de abertura).
-  // Tratar isso como "janela aberta" manda texto livre fora da janela, e a
-  // Meta rejeita com "(#100) ... 131047 Re-engagement message".
-  const janelaAberta =
-    !!convo?.lastInboundAt &&
-    Date.now() - new Date(convo.lastInboundAt).getTime() < 24 * 60 * 60 * 1000;
+
+  const locale: "BR" | "PT" = lead.country === "PT" ? "PT" : "BR";
   const conta =
-    convo?.waAccountId && janelaAberta ? await getWaAccount(convo.waAccountId) : null;
-  if (!convo || !conta) {
-    const abriu = await abrirConversaComTemplate(lead);
-    if (abriu.ok) return { ok: true, semConversa: false, detail: "" };
+    (convoExistente?.waAccountId ? await getWaAccount(convoExistente.waAccountId) : null) ??
+    (await getWaAccountForLocale(locale));
+  if (!conta)
     return {
       ok: false,
       semConversa: true,
-      detail: abriu.detail,
+      detail: `Não há conta de WhatsApp configurada pra ${locale === "PT" ? "Portugal" : "Brasil"}.`,
     };
+  const envio = await getEnvioWa(conta);
+  if ("error" in envio) return { ok: false, semConversa: true, detail: envio.error };
+
+  const destino = convoExistente?.contactPhone ?? lead.whatsapp;
+  if (conta.displayPhone && digitsOnly(conta.displayPhone) === digitsOnly(destino))
+    // Dado errado no lead (ex.: capturado o widget do próprio site,
+    // apontando pro nosso número).
+    return {
+      ok: false,
+      semConversa: false,
+      detail: "WhatsApp cadastrado neste lead é o mesmo número da nossa conta — corrija o número do lead antes de automatizar.",
+    };
+
+  const { waPauseMs, templates } = await getAutomationSettings();
+  // Contato frio: a primeira mensagem configurada abre a conversa antes da
+  // abordagem — mesmo texto que antes ia como template da Meta.
+  const fila = convoExistente
+    ? partes
+    : [renderWaTemplateBody(templates[locale].bodyTemplate, lead.companyName), ...partes];
+
+  let convo = convoExistente;
+  if (!convo) {
+    const now = new Date();
+    [convo] = await db
+      .insert(conversations)
+      .values({
+        leadId: lead.id,
+        contactName: lead.companyName,
+        waAccountId: conta.id,
+        contactPhone: destino,
+        lastMessageAt: now,
+      })
+      .onConflictDoUpdate({
+        target: [conversations.contactPhone, conversations.waAccountId],
+        set: { leadId: sql`coalesce(${conversations.leadId}, ${lead.id})` },
+      })
+      .returning();
   }
 
-  const { waPauseMs } = await getAutomationSettings();
   let enviadas = 0;
   let ultimoErro: string | null = null;
-  for (let i = 0; i < partes.length; i++) {
-    const parte = partes[i];
-    const result = await sendWaText({
-      accessToken: conta.accessToken,
-      phoneNumberId: conta.phoneNumberId,
-      to: convo.contactPhone,
-      body: parte,
-    });
+  for (let i = 0; i < fila.length; i++) {
+    const parte = fila[i];
+    const result = await sendWaText({ ...envio, to: destino, body: parte });
     if (!result.ok) {
       ultimoErro = result.error ?? "Falha no envio.";
       break; // para na primeira falha — nao manda partes fora de ordem
     }
     enviadas++;
-    await db.insert(messages).values({
-      conversationId: convo.id,
-      direction: "out",
-      body: parte,
-      waMessageId: result.waMessageId ?? null,
-      status: "sent",
-      type: "text",
-    });
-    if (i < partes.length - 1) await sleep(waPauseMs);
+    await db
+      .insert(messages)
+      .values({
+        conversationId: convo.id,
+        direction: "out",
+        body: parte,
+        waMessageId: result.waMessageId ?? null,
+        status: "sent",
+        type: "text",
+      })
+      .onConflictDoNothing({ target: messages.waMessageId });
+    if (i < fila.length - 1) await sleep(waPauseMs);
   }
   if (enviadas > 0) {
     const now = new Date();
@@ -147,115 +180,21 @@ export async function sendViaWhatsapp(
       .update(conversations)
       .set({
         lastMessageAt: now,
-        lastMessagePreview: partes[enviadas - 1].slice(0, 140),
+        lastMessagePreview: fila[enviadas - 1].slice(0, 140),
         updatedAt: now,
       })
       .where(eq(conversations.id, convo.id));
   }
-  const ok = enviadas === partes.length;
+  const ok = enviadas === fila.length;
   return {
     ok,
     semConversa: false,
     detail: ok
       ? ""
       : enviadas > 0
-        ? `${enviadas}/${partes.length} parte(s) enviada(s) — parou em: ${ultimoErro}`
+        ? `${enviadas}/${fila.length} parte(s) enviada(s) — parou em: ${ultimoErro}`
         : ultimoErro ?? "Falha no envio.",
   };
-}
-
-/**
- * Primeiro contato via WhatsApp: manda o template aprovado pra Meta (unica
- * forma de comecar uma conversa do zero) e, se aceito, ja registra a
- * conversa e a mensagem por aqui, como se fosse um envio normal.
- */
-async function abrirConversaComTemplate(
-  lead: AutomationLead,
-): Promise<{ ok: boolean; detail: string }> {
-  if (!lead.whatsapp)
-    return { ok: false, detail: "WhatsApp do lead ausente." };
-
-  const locale: "BR" | "PT" = lead.country === "PT" ? "PT" : "BR";
-  const { templates } = await getAutomationSettings();
-  const template = templates[locale];
-  const textoParaRegistro = renderWaTemplateBody(template.bodyTemplate, lead.companyName);
-  const conta = await getWaAccountForLocale(locale);
-  if (!conta)
-    return {
-      ok: false,
-      detail: `Sem conversa aberta com esse lead — e não há conta de WhatsApp configurada pra ${locale === "PT" ? "Portugal" : "Brasil"} pra abrir uma nova via template.`,
-    };
-  if (conta.displayPhone && digitsOnly(conta.displayPhone) === digitsOnly(lead.whatsapp))
-    // Dado errado no lead (ex.: capturado por engano o widget do proprio
-    // site, apontando pro nosso numero) — mandar pra si mesmo e sempre
-    // rejeitado pela Meta com um "(#100) Invalid parameter" generico, sem
-    // dizer o motivo. Aqui a gente ja sabe o motivo, entao nem tenta.
-    return {
-      ok: false,
-      detail: "WhatsApp cadastrado neste lead é o mesmo número da nossa conta — corrija o número do lead antes de automatizar.",
-    };
-
-  const resultado = await sendWaTemplate({
-    accessToken: conta.accessToken,
-    phoneNumberId: conta.phoneNumberId,
-    to: lead.whatsapp,
-    templateName: template.name,
-    languageCode: template.language,
-    headerParam: lead.companyName,
-    bodyParam: template.bodyTemplate.includes("{{empresa}}") ? lead.companyName : null,
-  });
-  if (!resultado.ok)
-    return {
-      ok: false,
-      // Contexto do que foi tentado (template/idioma/numero de origem e
-      // destino) junto do erro da Meta — sem isso, um erro generico como
-      // "(#100) Invalid parameter" nao da pra saber se e o template, a
-      // conta ou o numero do lead sem reproduzir a chamada.
-      detail: `Sem conversa aberta com esse lead — o template do WhatsApp falhou: ${resultado.error ?? "erro desconhecido"} [template=${template.name}/${template.language}, de=${conta.phoneNumberId}, para=${lead.whatsapp}].`,
-    };
-
-  const now = new Date();
-  const preview = textoParaRegistro.slice(0, 140);
-  let [convo] = await db
-    .insert(conversations)
-    .values({
-      leadId: lead.id,
-      contactName: lead.companyName,
-      waAccountId: conta.id,
-      contactPhone: lead.whatsapp,
-      lastMessageAt: now,
-      lastMessagePreview: preview,
-    })
-    .onConflictDoNothing({
-      target: [conversations.contactPhone, conversations.waAccountId],
-    })
-    .returning();
-  if (!convo) {
-    // Corrida rara: uma conversa surgiu (ex.: inbound) entre a checagem e
-    // este insert. A mensagem ja foi enviada de verdade, entao so precisa
-    // achar a linha que ganhou a corrida pra anexar o registro nela.
-    [convo] = await db
-      .select()
-      .from(conversations)
-      .where(
-        and(
-          eq(conversations.contactPhone, lead.whatsapp),
-          eq(conversations.waAccountId, conta.id),
-        ),
-      )
-      .limit(1);
-  }
-  if (convo) {
-    await db.insert(messages).values({
-      conversationId: convo.id,
-      direction: "out",
-      body: textoParaRegistro,
-      waMessageId: resultado.waMessageId ?? null,
-      status: "sent",
-      type: "text",
-    });
-  }
-  return { ok: true, detail: "" };
 }
 
 export async function sendViaEmail(
@@ -304,7 +243,7 @@ export async function finalizeAutomation(opts: {
     source: "automation",
     status: ok ? "ok" : "error",
     message: caiuParaEmail
-      ? `WhatsApp sem conversa aberta — caiu para e-mail: ${companyName}`
+      ? `WhatsApp indisponível — caiu para e-mail: ${companyName}`
       : `${canalUsado === "whatsapp" ? "WhatsApp" : "E-mail"} ${ok ? "enviado" : "falhou"}: ${companyName}`,
     detail: ok ? null : detail,
     leadId,

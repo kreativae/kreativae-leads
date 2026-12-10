@@ -26,7 +26,7 @@ jobs:
     name: Create Neon Branch
     outputs:
       db_url: ${{ steps.create_neon_branch.outputs.db_url }}
-      db_url_with_pooler: ${{ steps.create_neon_branch.outputs.db_url_with_pooler }}
+      db_url_pooled: ${{ steps.create_neon_branch.outputs.db_url_pooled }}
     needs: setup
     if: |
       github.event_name == 'pull_request' && (
@@ -37,6 +37,9 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          # Precisa do histórico pra saber quais migrações o PR acrescenta.
+          fetch-depth: 0
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -60,10 +63,25 @@ jobs:
           api_key: ${{ secrets.NEON_API_KEY }}
           expires_at: ${{ env.EXPIRES_AT }}
 
-      - name: Run Schema Push
-        run: npx drizzle-kit push
+      # O branch de preview é uma cópia do banco de produção (schema do
+      # branch padrão). Aplica as migrações SQL que este PR acrescenta, na
+      # ordem — são elas que dizem o que é coluna renomeada e o que é nova,
+      # coisa que o `push` sozinho pergunta num prompt que o CI não responde.
+      # (Também vale para PRs empilhados: compara com o branch padrão.)
+      # create-branch-action v6 chama a URL de db_url / db_url_pooled (na v5
+      # era db_url_with_pooler — com o nome antigo a URL chegava vazia).
+      - name: Apply new migrations
         env:
-          DATABASE_URL: "${{ steps.create_neon_branch.outputs.db_url_with_pooler }}"
+          DATABASE_URL: "${{ steps.create_neon_branch.outputs.db_url }}"
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: .github/scripts/aplicar-migracoes.sh "origin/$DEFAULT_BRANCH"
+
+      # Depois das migrações o schema já deve bater; o push só cobre o que
+      # alguma migração tenha esquecido (--force: preview é descartável).
+      - name: Run Schema Push
+        run: npx drizzle-kit push --force
+        env:
+          DATABASE_URL: "${{ steps.create_neon_branch.outputs.db_url }}"
 
   delete_neon_branch:
     name: Delete Neon Branch

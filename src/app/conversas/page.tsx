@@ -228,9 +228,6 @@ export default function ConversasPage() {
   }, [thread.length]);
 
   const active = convos.find((c) => c.id === activeId) ?? null;
-  const windowExpired =
-    active?.lastInboundAt != null &&
-    Date.now() - new Date(active.lastInboundAt).getTime() > 24 * 60 * 60 * 1000;
 
   async function send() {
     if (!activeId || !composer.trim() || sending) return;
@@ -424,8 +421,8 @@ export default function ConversasPage() {
           WhatsApp ainda não conectado
         </h1>
         <p className="max-w-md text-[13.5px] leading-relaxed text-zinc-500">
-          Para centralizar as conversas da empresa aqui, conecte a WhatsApp Cloud API
-          oficial da Meta — leva uns 10 minutos e o sistema te mostra o passo a passo.
+          Para centralizar as conversas da empresa aqui, conecte o servidor da Evolution API
+          e leia o QR code com o celular — o sistema te mostra o passo a passo.
         </p>
         <Link
           href="/configuracoes"
@@ -776,14 +773,6 @@ export default function ConversasPage() {
                   </motion.div>
                 )}
               </AnimatePresence>
-
-              {windowExpired && (
-                <div className="shrink-0 border-b border-amber-300/20 bg-amber-300/[0.06] px-4 py-2.5 text-[12px] leading-relaxed text-amber-200/85">
-                  Janela de 24h expirada: a Meta só permite reabrir esta conversa com uma
-                  mensagem de template aprovada. Quando o cliente responder, o envio
-                  livre é liberado de novo.
-                </div>
-              )}
 
               {/* Messages */}
               <div className="flex-1 space-y-2 overflow-y-auto px-4 py-4">
