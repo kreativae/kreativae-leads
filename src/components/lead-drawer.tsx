@@ -18,6 +18,7 @@ import {
   Globe,
   Link2,
   Briefcase,
+  CalendarPlus,
   Loader2,
   Mail,
   Map,
@@ -854,11 +855,19 @@ export function LeadDrawer({
                 {s.label}
               </button>
             ))}
+            <a
+              href={`/agenda?novo=1&lead=${lead.id}&leadNome=${encodeURIComponent(lead.companyName)}&tipo=call&titulo=${encodeURIComponent(`Conversa com ${lead.companyName}`)}${clienteId ? `&cliente=${clienteId}` : ""}`}
+              title="Marca uma ligação ou reunião com este lead na agenda"
+              className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-white/[0.12] px-3 py-1.5 text-[11.5px] font-semibold text-zinc-300 transition-colors hover:text-white"
+            >
+              <CalendarPlus className="h-3 w-3" />
+              Agendar
+            </a>
             {clienteId !== undefined &&
               (clienteId ? (
                 <a
                   href={`/clientes?cliente=${clienteId}`}
-                  className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 px-3 py-1.5 text-[11.5px] font-semibold text-emerald-300 transition-colors hover:bg-emerald-400/10"
+                  className=" inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 px-3 py-1.5 text-[11.5px] font-semibold text-emerald-300 transition-colors hover:bg-emerald-400/10"
                 >
                   <Briefcase className="h-3 w-3" />
                   Ver cliente
@@ -869,7 +878,7 @@ export function LeadDrawer({
                   onClick={virarCliente}
                   disabled={virandoCliente}
                   title="Cria o cliente com os dados deste lead e marca como ganho"
-                  className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-volt/40 px-3 py-1.5 text-[11.5px] font-semibold text-volt transition-colors hover:bg-volt/10 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-volt/40 px-3 py-1.5 text-[11.5px] font-semibold text-volt transition-colors hover:bg-volt/10 disabled:opacity-50"
                 >
                   {virandoCliente ? <Loader2 className="h-3 w-3 animate-spin" /> : <Briefcase className="h-3 w-3" />}
                   Virar cliente

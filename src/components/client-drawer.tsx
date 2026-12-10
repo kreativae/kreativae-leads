@@ -21,6 +21,7 @@ import {
   User,
   X,
   FileText,
+  CalendarPlus,
 } from "lucide-react";
 import { formatPhone } from "@/lib/phone";
 import { CLIENT_STATUSES, DOC_TYPES, formatarDocumento } from "@/lib/clients";
@@ -172,6 +173,7 @@ export function ClientDrawer({
   const [form, setForm] = useState<FormCliente>(formDe(null));
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [proximos, setProximos] = useState<{ id: string; title: string; startsAt: string; status: string; endsAt: string }[]>([]);
   const [contatoEdit, setContatoEdit] = useState<string | "novo" | null>(null);
   const [contatoForm, setContatoForm] = useState(CONTATO_VAZIO);
   const [contatoErro, setContatoErro] = useState<string | null>(null);
@@ -197,6 +199,15 @@ export function ClientDrawer({
   useEffect(() => {
     carregar();
   }, [carregar]);
+
+  // Próximos compromissos com este cliente.
+  useEffect(() => {
+    if (!clientId) return;
+    fetch(`/api/appointments?clientId=${clientId}&upcoming=1`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d: { appointments?: typeof proximos }) => setProximos((d.appointments ?? []).slice(0, 5)))
+      .catch(() => {});
+  }, [clientId]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -649,6 +660,31 @@ export function ClientDrawer({
                   <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-zinc-300">{cliente.notes}</p>
                 </section>
               )}
+
+              <section className="space-y-2">
+                <SectionTitle>Agenda</SectionTitle>
+                {proximos.length > 0 && (
+                  <ul className="space-y-1">
+                    {proximos.map((a) => (
+                      <li key={a.id}>
+                        <Link href={`/agenda?c=${a.id}`} className="flex items-center gap-2 text-[13px] text-zinc-300 hover:text-volt">
+                          <span className="tabular-nums text-zinc-500">
+                            {new Date(a.startsAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
+                          </span>
+                          <span className="truncate">{a.title}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <Link
+                  href={`/agenda?novo=1&cliente=${cliente.id}&titulo=${encodeURIComponent(`Reunião com ${cliente.name}`)}`}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.09] px-3.5 py-2 text-[12px] font-semibold text-zinc-300 hover:text-white"
+                >
+                  <CalendarPlus className="h-3.5 w-3.5" />
+                  Agendar
+                </Link>
+              </section>
 
               <section className="space-y-2">
                 <SectionTitle>Orçamentos</SectionTitle>

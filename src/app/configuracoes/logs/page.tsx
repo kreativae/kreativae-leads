@@ -107,6 +107,7 @@ const SOURCE_LABEL: Record<string, string> = {
   automation: "Automação",
   clients: "Clientes",
   quotes: "Orçamentos",
+  agenda: "Agenda",
 };
 
 const SECRET_LABEL: Record<string, string> = {

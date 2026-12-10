@@ -7,6 +7,7 @@ import { AnimatePresence, motion, Reorder } from "framer-motion";
 import {
   Briefcase,
   FileText,
+  CalendarDays,
   Crosshair,
   History,
   LogOut,
@@ -109,6 +110,7 @@ const NAV = [
   { href: "/crm", label: "CRM", icon: SquareKanban },
   { href: "/clientes", label: "Clientes", icon: Briefcase },
   { href: "/orcamentos", label: "Orçamentos", icon: FileText },
+  { href: "/agenda", label: "Agenda", icon: CalendarDays },
   { href: "/conversas", label: "Conversas", icon: MessageSquare },
   { href: "/pesquisas", label: "Pesquisas", icon: History },
 ];

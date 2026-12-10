@@ -159,3 +159,39 @@ export function garantirTabelasOrcamentos(): Promise<void> {
   });
   return prontoOrcamentos;
 }
+
+/** Tabela da agenda (migração 0014_agenda) — mesmo esquema de cima. */
+let prontoAgenda: Promise<void> | null = null;
+
+export function garantirTabelaAgenda(): Promise<void> {
+  prontoAgenda ??= (async () => {
+    await garantirTabelasOrcamentos();
+    await db.execute(sql`
+      create table if not exists "appointments" (
+        "id" uuid primary key default gen_random_uuid() not null,
+        "title" text not null,
+        "kind" text default 'meeting' not null,
+        "status" text default 'scheduled' not null,
+        "starts_at" timestamp with time zone not null,
+        "ends_at" timestamp with time zone not null,
+        "location" text,
+        "meeting_url" text,
+        "notes" text,
+        "client_id" uuid references "clients"("id") on delete set null,
+        "lead_id" uuid references "leads"("id") on delete set null,
+        "quote_id" uuid references "quotes"("id") on delete set null,
+        "reminded_at" timestamp with time zone,
+        "created_by" uuid references "users"("id") on delete set null,
+        "created_at" timestamp with time zone default now() not null,
+        "updated_at" timestamp with time zone default now() not null
+      )
+    `);
+    await db.execute(
+      sql`create index if not exists "appointments_starts_at_idx" on "appointments" ("starts_at")`,
+    );
+  })().catch((err) => {
+    prontoAgenda = null;
+    throw err;
+  });
+  return prontoAgenda;
+}
