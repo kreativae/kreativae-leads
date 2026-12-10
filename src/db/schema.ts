@@ -372,3 +372,56 @@ export type Conversation = typeof conversations.$inferSelect;
 export type Message = typeof messages.$inferSelect;
 export type BuscadorHistorico = typeof buscadorHistorico.$inferSelect;
 export type IaFilaRow = typeof iaFila.$inferSelect;
+
+/**
+ * Cliente da carteira (quem já fechou ou está fechando). Separado de "leads"
+ * de propósito: lead é prospecção (milhares, vindos do radar); cliente tem
+ * dados de cobrança, contatos e, depois, orçamentos e agenda. Quando vem de
+ * um lead, leadId guarda a origem — um lead vira no máximo um cliente.
+ */
+export const clients = pgTable(
+  "clients",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    leadId: uuid("lead_id").references(() => leads.id, { onDelete: "set null" }),
+    // Nome como a gente chama o cliente no dia a dia (nome fantasia).
+    name: text("name").notNull(),
+    // Razão social / nome completo para contrato e cobrança.
+    legalName: text("legal_name"),
+    docType: text("doc_type"), // cnpj | cpf | nif | other
+    document: text("document"), // só dígitos (ou como digitado, se "other")
+    email: text("email"),
+    billingEmail: text("billing_email"),
+    phone: text("phone"),
+    whatsapp: text("whatsapp"), // dígitos com DDI
+    website: text("website"),
+    instagram: text("instagram"),
+    address: text("address"),
+    neighborhood: text("neighborhood"),
+    city: text("city"),
+    state: text("state"),
+    postcode: text("postcode"),
+    country: text("country").notNull().default("BR"),
+    segment: text("segment"),
+    status: text("status").notNull().default("active"), // active | inactive
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("clients_lead_id_key").on(t.leadId)],
+);
+
+/** Pessoas de contato de um cliente (sócio, financeiro, marketing…). */
+export const clientContacts = pgTable("client_contacts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  clientId: uuid("client_id")
+    .notNull()
+    .references(() => clients.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  role: text("role"),
+  email: text("email"),
+  phone: text("phone"),
+  whatsapp: text("whatsapp"),
+  isPrimary: integer("is_primary").notNull().default(0), // 1 = contato principal
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});

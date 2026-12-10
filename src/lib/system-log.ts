@@ -8,7 +8,8 @@ export type LogSource =
   | "whatsapp_webhook"
   | "enrich_queue"
   | "wa_send"
-  | "automation";
+  | "automation"
+  | "clients";
 
 const RETENCAO_PADRAO_DIAS = 90;
 
