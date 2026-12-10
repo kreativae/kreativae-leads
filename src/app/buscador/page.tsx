@@ -546,11 +546,7 @@ export default function BuscadorPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-zinc-400">
-            <Search className="h-3.5 w-3.5" />
-            Busca unitária
-          </div>
-          <h1 className="font-display text-3xl font-bold tracking-tight text-white md:text-4xl">
+          <h1 className="font-display text-[30px] font-semibold leading-[1.05] tracking-[-0.035em] text-white md:text-[34px]">
             Buscador
           </h1>
           <p className="mt-2 max-w-2xl text-[14.5px] text-zinc-400">
@@ -579,7 +575,7 @@ export default function BuscadorPage() {
       </div>
 
       {historicoAberto && (
-        <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4">
+        <div className="rounded-2xl border border-white/[0.06] bg-panel p-4">
           <div className="mb-3 flex items-center justify-between gap-3">
             <p className="text-[11.5px] text-zinc-500">
               Reabrir usa o resultado já salvo — não gasta uma nova consulta na API.
@@ -626,7 +622,7 @@ export default function BuscadorPage() {
         </div>
       )}
 
-      <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-5 md:p-6">
+      <div className="rounded-2xl border border-white/[0.06] bg-panel p-5 md:p-6">
         <div className="flex flex-wrap items-center gap-3">
           <div className="inline-flex rounded-full border border-white/[0.09] bg-ink p-1">
             {([
@@ -758,7 +754,7 @@ export default function BuscadorPage() {
       )}
 
       {!loading && modo === "dominio" && domainResult && (
-        <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-5 md:p-6">
+        <div className="rounded-2xl border border-white/[0.06] bg-panel p-5 md:p-6">
           {domainResult.disponivel ? (
             <div className="flex items-center gap-3">
               <CheckCircle2 className="h-7 w-7 shrink-0 text-emerald-400" />
@@ -898,7 +894,7 @@ export default function BuscadorPage() {
               return (
                 <div
                   key={c.osmId}
-                  className="flex flex-col gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4 md:flex-row md:items-center md:justify-between md:p-5"
+                  className="flex flex-col gap-3 rounded-2xl border border-white/[0.06] bg-panel p-4 md:flex-row md:items-center md:justify-between md:p-5"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -924,7 +920,7 @@ export default function BuscadorPage() {
             }
 
             return (
-              <div key={c.osmId} className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4 md:p-5">
+              <div key={c.osmId} className="rounded-2xl border border-white/[0.06] bg-panel p-4 md:p-5">
                 <button
                   type="button"
                   onClick={() => setExpanded((s) => ({ ...s, [c.osmId]: !aberto }))}

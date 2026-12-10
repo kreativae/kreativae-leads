@@ -203,11 +203,7 @@ function SearchForm() {
   return (
     <div className="space-y-6">
       <div>
-        <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-volt/25 bg-volt/[0.06] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-volt">
-          <Crosshair className="h-3.5 w-3.5" />
-          Nova varredura
-        </div>
-        <h1 className="font-display text-3xl font-bold tracking-tight text-white md:text-4xl">
+        <h1 className="font-display text-[30px] font-semibold leading-[1.05] tracking-[-0.035em] text-white md:text-[34px]">
           Buscar novos leads
         </h1>
         <p className="mt-2 max-w-2xl text-[14.5px] leading-relaxed text-zinc-400">
@@ -226,7 +222,7 @@ function SearchForm() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-            className="space-y-7 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-5 md:p-8"
+            className="space-y-7 rounded-2xl border border-white/[0.06] bg-panel p-5 md:p-8"
           >
             {/* Step 1 — segment */}
             <section>
@@ -485,7 +481,7 @@ function SearchForm() {
             initial={{ opacity: 0, scale: 0.98 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0 }}
-            className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-8 md:p-12"
+            className="rounded-2xl border border-white/[0.06] bg-panel p-8 md:p-12"
           >
             <div className="mx-auto max-w-md text-center">
               <div className="relative mx-auto mb-8 h-24 w-24">
@@ -577,7 +573,7 @@ function SearchForm() {
             </div>
 
             {preview.length > 0 && (
-              <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-5 md:p-6">
+              <div className="rounded-2xl border border-white/[0.06] bg-panel p-5 md:p-6">
                 <h3 className="mb-4 text-[13px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
                   Amostra dos novos contatos
                 </h3>

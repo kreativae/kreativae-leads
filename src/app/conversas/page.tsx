@@ -441,11 +441,7 @@ export default function ConversasPage() {
   return (
     <div className="space-y-5">
       <div>
-        <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-zinc-400">
-          <MessageSquare className="h-3.5 w-3.5" />
-          Omnichannel
-        </div>
-        <h1 className="font-display text-3xl font-bold tracking-tight text-white md:text-4xl">
+        <h1 className="font-display text-[30px] font-semibold leading-[1.05] tracking-[-0.035em] text-white md:text-[34px]">
           Conversas
         </h1>
         <p className="mt-2 text-[14.5px] text-zinc-400">
@@ -453,7 +449,7 @@ export default function ConversasPage() {
         </p>
       </div>
 
-      <div className="grid h-[calc(100vh-17rem)] min-h-[460px] grid-cols-1 overflow-hidden rounded-2xl border border-white/[0.06] bg-white/[0.02] lg:grid-cols-[340px_1fr]">
+      <div className="grid h-[calc(100vh-17rem)] min-h-[460px] grid-cols-1 overflow-hidden rounded-2xl border border-white/[0.06] bg-panel lg:grid-cols-[340px_1fr]">
         {/* Conversation list — altura travada, so a lista de conversas rola */}
         <div
           className={`flex h-full flex-col overflow-hidden border-b border-white/[0.06] lg:border-b-0 lg:border-r ${

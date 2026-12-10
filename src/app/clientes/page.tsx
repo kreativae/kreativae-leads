@@ -60,11 +60,7 @@ function ClientesConteudo() {
     <div className="space-y-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-zinc-400">
-            <Briefcase className="h-3.5 w-3.5" />
-            Clientes
-          </div>
-          <h1 className="font-display text-3xl font-bold tracking-tight text-white md:text-4xl">
+          <h1 className="font-display text-[30px] font-semibold leading-[1.05] tracking-[-0.035em] text-white md:text-[34px]">
             Carteira de clientes
           </h1>
           <p className="mt-2 text-[14.5px] text-zinc-400">

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { motion } from "framer-motion";
 import {
   AtSign,
   Check,
@@ -20,7 +21,6 @@ import {
   Receipt,
   RefreshCw,
   Save,
-  Settings2,
   Sparkles,
   Trash2,
   Webhook,
@@ -617,11 +617,7 @@ export default function ConfiguracoesPage() {
       <DebugFab visible={isOwner && panelEnabled} />
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-zinc-400">
-            <Settings2 className="h-3.5 w-3.5" />
-            Painel
-          </div>
-          <h1 className="font-display text-3xl font-bold tracking-tight text-white md:text-4xl">
+          <h1 className="font-display text-[30px] font-semibold leading-[1.05] tracking-[-0.035em] text-white md:text-[34px]">
             Configurações
           </h1>
           <p className="mt-2 max-w-2xl text-[14.5px] text-zinc-400">
@@ -651,13 +647,15 @@ export default function ConfiguracoesPage() {
           <Loader2 className="h-6 w-6 animate-spin text-volt" />
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <div className="flex gap-8">
+        <IndiceSecoes />
+        <div className="grid min-w-0 flex-1 grid-cols-1 gap-4 2xl:grid-cols-2">
           {/* Aparência */}
           <Section
             icon={Palette}
             title="Aparência"
             desc="Tema da interface para toda a equipe deste navegador."
-            className="xl:col-span-2"
+            className="2xl:col-span-2"
           >
             <ThemeSelector />
           </Section>
@@ -885,7 +883,7 @@ export default function ConfiguracoesPage() {
             icon={Mail}
             title="E-mail (Resend)"
             desc="Envio de e-mails automatizados — usado por automações e futuras notificações."
-            className="xl:col-span-2"
+            className="2xl:col-span-2"
           >
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               <div className="space-y-4">
@@ -925,7 +923,7 @@ export default function ConfiguracoesPage() {
             icon={Zap}
             title="Automação"
             desc="Botão “Automatizar” no lead: manda a Abordagem pronta por WhatsApp ou e-mail, direto pelo sistema."
-            className="xl:col-span-2"
+            className="2xl:col-span-2"
           >
             <Toggle
               on={values.automation_enabled !== "no"}
@@ -1026,7 +1024,7 @@ export default function ConfiguracoesPage() {
               icon={KeyRound}
               title="Equipe"
               desc="Usuários do sistema. Novos membros têm troca de senha obrigatória."
-              className="xl:col-span-2"
+              className="2xl:col-span-2"
             >
               <TeamSection isOwner={isOwner} />
             </Section>
@@ -1037,7 +1035,7 @@ export default function ConfiguracoesPage() {
             icon={KeyRound}
             title="Estado das integrações"
             desc="Diagnóstico rápido do que está ativo."
-            className="xl:col-span-2"
+            className="2xl:col-span-2"
           >
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
               <StatusChip
@@ -1104,7 +1102,7 @@ export default function ConfiguracoesPage() {
             icon={Receipt}
             title="Custo das APIs"
             desc="Estimativa a partir das chamadas de fato feitas ao Google Places e ao Serper."
-            className="xl:col-span-2"
+            className="2xl:col-span-2"
           >
             <CustoPlacesBlock
               custo={meta.places_cost}
@@ -1126,7 +1124,7 @@ export default function ConfiguracoesPage() {
               icon={Receipt}
               title="Custo da IA (Claude)"
               desc="Custo real, calculado a partir dos tokens de cada chamada e do preço oficial do modelo usado."
-              className="xl:col-span-2"
+              className="2xl:col-span-2"
             >
               <CustoAnthropicBlock
                 custo={meta.anthropic_cost}
@@ -1144,7 +1142,7 @@ export default function ConfiguracoesPage() {
             icon={Receipt}
             title="Custo do WhatsApp (Meta)"
             desc="Valor real de conversas cobradas pela Meta, direto da API de analytics de cada número."
-            className="xl:col-span-2"
+            className="2xl:col-span-2"
           >
             <CustoWhatsAppBlock
               custo={waCusto}
@@ -1153,6 +1151,7 @@ export default function ConfiguracoesPage() {
               onRecarregar={carregarCustoWhatsApp}
             />
           </Section>
+        </div>
         </div>
       )}
     </div>
@@ -1548,6 +1547,71 @@ function CustoWhatsAppBlock({
   );
 }
 
+function idSecao(title: string): string {
+  return (
+    "cfg-" +
+    title
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+  );
+}
+
+/**
+ * Índice fixo à esquerda (telas largas): lista as seções que estão na tela —
+ * lidas do próprio DOM, já que algumas só aparecem para o dono — e destaca a
+ * que está sendo lida.
+ */
+function IndiceSecoes() {
+  const [secoes, setSecoes] = useState<string[]>([]);
+  const [ativa, setAtiva] = useState<string | null>(null);
+  useEffect(() => {
+    const els = Array.from(document.querySelectorAll<HTMLElement>("[data-secao]"));
+    setSecoes(els.map((e) => e.dataset.secao ?? "").filter(Boolean));
+    const obs = new IntersectionObserver(
+      (entradas) => {
+        const visivel = entradas
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+        if (visivel) setAtiva((visivel.target as HTMLElement).dataset.secao ?? null);
+      },
+      { rootMargin: "-80px 0px -60% 0px" },
+    );
+    els.forEach((e) => obs.observe(e));
+    return () => obs.disconnect();
+  }, []);
+  return (
+    <nav aria-label="Seções de configuração" className="sticky top-[84px] hidden w-[200px] shrink-0 self-start xl:block">
+      <ul className="space-y-0.5">
+        {secoes.map((t) => {
+          const on = t === ativa;
+          return (
+            <li key={t}>
+              <a
+                href={`#${idSecao(t)}`}
+                className={`relative block rounded-[9px] px-3 py-2 text-[13px] ${
+                  on ? "font-semibold text-white" : "text-zinc-500 hover:text-zinc-200"
+                }`}
+              >
+                {on && (
+                  <motion.span
+                    layoutId="cfg-indice"
+                    className="absolute inset-0 rounded-[9px] bg-white/[0.06]"
+                    transition={{ type: "spring", stiffness: 460, damping: 36 }}
+                  />
+                )}
+                <span className="relative">{t}</span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
 function Section({
   icon: Icon,
   title,
@@ -1563,7 +1627,9 @@ function Section({
 }) {
   return (
     <section
-      className={`rounded-2xl border border-white/[0.06] bg-white/[0.02] p-5 md:p-6 ${className}`}
+      id={idSecao(title)}
+      data-secao={title}
+      className={`scroll-mt-24 rounded-2xl border border-white/[0.06] bg-panel p-5 md:p-6 ${className}`}
     >
       <div className="mb-4 flex items-center gap-3">
         <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-volt/25 bg-volt/[0.07]">

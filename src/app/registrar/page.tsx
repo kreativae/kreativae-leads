@@ -121,7 +121,7 @@ function RegisterForm() {
 
   if (!canRegister)
     return (
-      <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-8 text-center">
+      <div className="rounded-2xl border border-white/[0.08] bg-panel p-8 text-center">
         <ShieldCheck className="mx-auto h-8 w-8 text-volt" />
         <h1 className="mt-4 font-display text-xl font-bold text-white">
           Conta principal já configurada
@@ -144,7 +144,7 @@ function RegisterForm() {
       initial={{ opacity: 0, y: 18 }}
       animate={{ opacity: 1, y: 0 }}
       onSubmit={submit}
-      className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-6 backdrop-blur md:p-8"
+      className="rounded-2xl border border-white/[0.08] bg-panel p-6 backdrop-blur md:p-8"
     >
       <div className="mb-5 flex items-center gap-3">
         <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-volt/25 bg-volt/[0.07]">

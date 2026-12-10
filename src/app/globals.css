@@ -4,14 +4,16 @@
 @theme {
   --color-volt: #d1f64b;
   --color-volt-dim: #a9cc36;
-  --color-ink: #08080b;
-  --color-panel: #101014;
+  --color-ink: #07070a;
+  --color-panel: #0e0e12;
+  --color-raised: #15151b;
   --color-onvolt: #101206;
 }
 
 @theme inline {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 :root {
@@ -28,17 +30,20 @@ html.light {
   color-scheme: light;
   --color-ink: #f3f3ee;
   --color-panel: #ffffff;
-  --color-white: #0c0d10;
-  --color-volt: #4e8f0a;
-  --color-volt-dim: #3d7008;
-  --color-onvolt: #ffffff;
+  --color-raised: #f1f1ec;
+  --color-white: #101206;
+  /* Volt como texto/linha vira verde escuro (contraste no papel); como
+     preenchimento continua #d1f64b com texto escuro — ver .bg-volt abaixo. */
+  --color-volt: #3f7a06;
+  --color-volt-dim: #2f5c00;
+  --color-onvolt: #101206;
   /* inverted neutrals */
   --color-zinc-100: #1a1c22;
   --color-zinc-200: #262932;
   --color-zinc-300: #3c414d;
-  --color-zinc-400: #535b69;
-  --color-zinc-500: #5f6875;
-  --color-zinc-600: #79828f;
+  --color-zinc-400: #50545c;
+  --color-zinc-500: #61656f;
+  --color-zinc-600: #757983;
   --color-zinc-700: #9aa2ae;
   --color-zinc-800: #c3c8d1;
   --color-zinc-900: #e6e8ec;
@@ -150,6 +155,109 @@ html.light ::-webkit-scrollbar-thumb {
 }
 html.light ::-webkit-scrollbar-thumb:hover {
   background: #a8adb8;
+}
+
+/* ---------- Modo claro: volt como preenchimento ---------- */
+/* Texto e linhas usam --color-volt (verde escuro no claro); botoes e selos
+   cheios mantem o volt da marca, com texto escuro por cima. */
+html.light .bg-volt,
+html.light .hover\:bg-volt:hover {
+  background-color: #d1f64b;
+}
+html.light .hover\:bg-volt-dim:hover {
+  background-color: #c2ea33;
+}
+html.light .text-onvolt {
+  color: #101206;
+}
+
+/* ---------- Movimento ---------- */
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+/* Botoes e links-botao: transicao suave de cor, sombra e escala, e um
+   "aperto" ao clicar. Itens arrastaveis (Reorder) ficam de fora. */
+button,
+a,
+[role="button"],
+summary {
+  transition-property: color, background-color, border-color, box-shadow, opacity, transform, translate, scale;
+  transition-duration: 180ms;
+  transition-timing-function: var(--ease-out);
+}
+button:not(:disabled):active,
+a[class*="rounded"]:active,
+[role="button"]:active {
+  transform: scale(0.97);
+  transition-duration: 80ms;
+}
+input,
+select,
+textarea {
+  transition: border-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out), background-color 160ms var(--ease-out);
+}
+:focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--color-volt) 70%, transparent);
+  outline-offset: 2px;
+}
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none;
+}
+/* Botao principal ganha um brilho leve ao passar o mouse. */
+.bg-volt:is(button, a):not(:disabled):hover {
+  box-shadow: 0 6px 22px -8px color-mix(in oklab, #d1f64b 70%, transparent);
+}
+
+/* Entrada da pagina: o conteudo sobe em cascata, bloco a bloco. */
+@keyframes kr-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.page-rise > * > * {
+  animation: kr-rise 520ms var(--ease-out) both;
+}
+.page-rise > * > *:nth-child(1) { animation-delay: 0ms; }
+.page-rise > * > *:nth-child(2) { animation-delay: 50ms; }
+.page-rise > * > *:nth-child(3) { animation-delay: 100ms; }
+.page-rise > * > *:nth-child(4) { animation-delay: 150ms; }
+.page-rise > * > *:nth-child(5) { animation-delay: 200ms; }
+.page-rise > * > *:nth-child(n + 6) { animation-delay: 240ms; }
+
+/* Modais sem framer-motion: fundo aparece e a caixa "salta" de leve. */
+@keyframes kr-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes kr-pop {
+  from { opacity: 0; transform: translateY(8px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+.anim-fade { animation: kr-fade 180ms var(--ease-out) both; }
+.anim-pop { animation: kr-pop 320ms var(--ease-spring) both; }
+
+/* Cartoes clicaveis levantam um pouco. */
+.card-hover {
+  transition: transform 220ms var(--ease-out), border-color 220ms var(--ease-out), background-color 220ms var(--ease-out);
+}
+.card-hover:hover {
+  transform: translateY(-2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+  }
 }
 
 /* Decorative helpers */

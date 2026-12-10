@@ -10,7 +10,6 @@ import {
   Flame,
   Globe2,
   MessageCircle,
-  Radar,
   Users,
 } from "lucide-react";
 import { CountUp } from "@/components/count-up";
@@ -31,7 +30,7 @@ function Card({
 }) {
   return (
     <div
-      className={`rounded-2xl border border-white/[0.06] bg-white/[0.02] p-5 md:p-6 ${className}`}
+      className={`rounded-2xl border border-white/[0.06] bg-panel p-5 md:p-6 ${className}`}
     >
       {children}
     </div>
@@ -41,7 +40,8 @@ function Card({
 export default async function DashboardPage() {
   // O middleware (Edge) só consegue checar a presença do cookie; a validação
   // real da sessão precisa acontecer aqui, antes de qualquer consulta ao banco.
-  if (!(await getSessionUser())) redirect("/login?next=/");
+  const me = await getSessionUser();
+  if (!me) redirect("/login?next=/");
 
   const since = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000);
 
@@ -97,6 +97,23 @@ export default async function DashboardPage() {
     value: statusCount.get(s.key) ?? 0,
   }));
 
+  const agora = new Date();
+  const horaBr = Number(
+    new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", hour12: false, timeZone: "America/Sao_Paulo" }).format(agora),
+  );
+  const saudacao = horaBr < 12 ? "Bom dia" : horaBr < 18 ? "Boa tarde" : "Boa noite";
+  const primeiroNome = me.name.split(" ")[0];
+  const hoje = new Intl.DateTimeFormat("pt-BR", {
+    weekday: "long",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    timeZone: "America/Sao_Paulo",
+  })
+    .format(agora)
+    .replace(/\./g, "")
+    .replace(/,/g, " ·");
+
   const stats = [
     { label: "Leads capturados", value: total, icon: Users, tone: "text-volt" },
     { label: "Sem site (quentes)", value: noSite, icon: Flame, tone: "text-rose-300" },
@@ -105,55 +122,64 @@ export default async function DashboardPage() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       {/* Hero */}
       <div className="flex flex-wrap items-end justify-between gap-5">
         <div>
-          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-volt/25 bg-volt/[0.06] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-volt">
-            <Radar className="h-3.5 w-3.5" />
-            Sistema interno
-          </div>
-          <h1 className="font-display text-4xl font-bold tracking-tight text-white md:text-5xl text-balance">
-            Radar de Leads
+          <div className="font-mono text-[12px] uppercase tracking-[0.04em] text-zinc-500">{hoje}</div>
+          <h1 className="mt-2.5 font-display text-[34px] font-semibold leading-[1.05] tracking-[-0.035em] text-white text-balance md:text-[40px]">
+            {saudacao}, {primeiroNome}.
           </h1>
-          <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-zinc-400">
-            Encontre empresas <span className="text-zinc-200">sem site</span> ou com
-            sites <span className="text-zinc-200">desatualizados</span>, com telefone e
-            WhatsApp prontos para a abordagem.
+          <p className="mt-2.5 max-w-xl text-[15px] leading-relaxed text-zinc-400">
+            <span className="text-zinc-200">{noSite.toLocaleString("pt-BR")}</span> empresas sem site no radar,{" "}
+            <span className="text-zinc-200">{withWhats.toLocaleString("pt-BR")}</span> com WhatsApp prontas para a abordagem.
           </p>
         </div>
         <Link
           href="/buscar"
-          className="group inline-flex items-center gap-2.5 rounded-full bg-volt px-6 py-3.5 text-[14px] font-bold text-onvolt transition-transform hover:scale-[1.03] active:scale-[0.98]"
+          className="group inline-flex h-11 items-center gap-2 rounded-full bg-volt px-5 text-[13.5px] font-semibold text-onvolt"
         >
           <Crosshair className="h-4 w-4" />
-          Iniciar nova busca
+          Nova busca
           <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
         </Link>
       </div>
 
+      <div className="h-5" aria-hidden />
       {/* Stats */}
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        {stats.map((s) => (
-          <Card key={s.label}>
-            <div className="flex items-center justify-between">
-              <span className="text-[12px] font-medium text-zinc-500">{s.label}</span>
-              <s.icon className={`h-4 w-4 ${s.tone}`} strokeWidth={2.2} />
-            </div>
-            <div className="mt-3 font-display text-4xl font-bold tracking-tight text-white md:text-[44px]">
-              <CountUp value={s.value} />
-            </div>
-            {s.label === "Leads capturados" && total > 0 && (
-              <div className="mt-1 text-[11.5px] text-zinc-500">
-                {Math.round((noSite / Math.max(1, total)) * 100)}% sem site próprio
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {stats.map((s, i) => {
+          const destaque = i === stats.length - 1;
+          return (
+            <div
+              key={s.label}
+              className={`card-hover rounded-2xl p-5 ${
+                destaque ? "bg-volt text-onvolt" : "border border-white/[0.06] bg-panel"
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className={`text-[12.5px] font-medium ${destaque ? "" : "text-zinc-500"}`}>{s.label}</span>
+                <s.icon className={`h-4 w-4 ${destaque ? "" : s.tone}`} strokeWidth={2} />
               </div>
-            )}
-          </Card>
-        ))}
+              <div
+                className={`mt-3.5 font-display text-[32px] font-semibold tracking-[-0.03em] md:text-[36px] ${
+                  destaque ? "" : "text-white"
+                }`}
+              >
+                <CountUp value={s.value} />
+              </div>
+              {s.label === "Leads capturados" && total > 0 && (
+                <div className="mt-1 font-mono text-[11.5px] text-zinc-500">
+                  {Math.round((noSite / Math.max(1, total)) * 100)}% sem site próprio
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
 
       {/* Charts */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-5">
         <Card className="lg:col-span-3">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="font-display text-[15px] font-semibold text-white">
@@ -172,7 +198,7 @@ export default async function DashboardPage() {
       </div>
 
       {/* Lists */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         <Card>
           <div className="mb-4 flex items-center justify-between">
             <h2 className="font-display text-[15px] font-semibold text-white">
