@@ -1,10 +1,16 @@
 import { NextResponse } from "next/server";
 import { requireOwner } from "@/lib/auth";
-import { getEffectiveSetting, getIgConfig, getWaAccount } from "@/lib/settings-db";
+import {
+  getEffectiveSetting,
+  getEnvioWa,
+  getEvolutionServer,
+  getIgConfig,
+  getWaAccount,
+} from "@/lib/settings-db";
 import { testPlacesKey } from "@/lib/places";
 import { registrarRequisicoesPlaces } from "@/lib/places-cost";
 import { checkIgToken } from "@/lib/instagram";
-import { checkWaAccount } from "@/lib/whatsapp";
+import { checkEvolutionServer, checkWaInstance } from "@/lib/whatsapp";
 import { testResendKey } from "@/lib/email";
 import { testAnthropicKey } from "@/lib/ad-vision";
 import { testVercelToken } from "@/lib/vercel-status";
@@ -69,17 +75,30 @@ export async function POST(req: Request) {
     );
   }
 
+  if (body.kind === "evolution_api_key") {
+    const server = await getEvolutionServer();
+    if (!server) return NextResponse.json({ ok: false, error: "URL ou API key da Evolution não configurada." });
+    const r = await checkEvolutionServer(server);
+    return NextResponse.json(
+      r.ok ? { ok: true, detail: `Servidor respondeu — ${r.instances} instância(s) cadastrada(s).` } : r,
+    );
+  }
+
   if (body.kind === "wa_account") {
     const id = typeof body.id === "string" ? body.id : "";
     const conta = id ? await getWaAccount(id) : null;
     if (!conta) return NextResponse.json({ ok: false, error: "Conta não encontrada." });
-    const r = await checkWaAccount(conta);
-    if (!r.ok) return NextResponse.json(r);
+    const envio = await getEnvioWa(conta);
+    if ("error" in envio) return NextResponse.json({ ok: false, error: envio.error });
+    const r = await checkWaInstance(envio);
+    if (!r.ok) return NextResponse.json({ ok: false, error: r.error });
+    const rotulo = { open: "conectado", connecting: "conectando", close: "desconectado", unknown: "estado desconhecido" }[r.state];
     return NextResponse.json({
-      ok: true,
-      detail: `Token válido (número: ${r.displayPhone ?? conta.phoneNumberId}).`,
-      qualityRating: r.qualityRating,
-      messagingLimitTier: r.messagingLimitTier,
+      ok: r.state === "open",
+      ...(r.state === "open"
+        ? { detail: `Instância ${rotulo}${r.phone ? ` (+${r.phone})` : ""}.` }
+        : { error: `Instância ${rotulo} — leia o QR code pra conectar.` }),
+      state: r.state,
     });
   }
 

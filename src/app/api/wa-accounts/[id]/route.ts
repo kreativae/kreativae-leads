@@ -1,6 +1,15 @@
 import { NextResponse } from "next/server";
-import { getWaAccount, updateWaAccount, deleteWaAccount, maskSecret } from "@/lib/settings-db";
+import {
+  getWaAccount,
+  updateWaAccount,
+  deleteWaAccount,
+  getEvolutionServer,
+  type WaAccountInput,
+} from "@/lib/settings-db";
+import { setWaWebhook } from "@/lib/whatsapp";
+import { urlWebhookWhatsapp } from "@/lib/wa-webhook-url";
 import { requireUser } from "@/lib/auth";
+import { nomeInstanciaValido, semSegredo } from "@/lib/wa-accounts-view";
 
 export const dynamic = "force-dynamic";
 
@@ -22,54 +31,68 @@ export async function PATCH(req: Request, ctx: Ctx) {
     return NextResponse.json({ ok: false, error: "JSON inválido." }, { status: 400 });
   }
 
-  const patch: Partial<{
-    label: string;
-    phoneNumberId: string;
-    wabaId: string | null;
-    accessToken: string;
-    displayPhone: string | null;
-  }> = {};
-
+  const patch: Partial<WaAccountInput> = {};
   if (typeof body.label === "string" && body.label.trim()) patch.label = body.label.trim();
-  if (typeof body.phoneNumberId === "string" && body.phoneNumberId.trim())
-    patch.phoneNumberId = body.phoneNumberId.trim();
-  // Token vazio ou mascarado (####1234) mantem o que ja estava salvo — mesma
-  // convencao dos outros segredos do sistema.
-  if (typeof body.accessToken === "string" && body.accessToken.trim() && !body.accessToken.startsWith("••••"))
-    patch.accessToken = body.accessToken.trim();
-  if (body.wabaId === null || (typeof body.wabaId === "string"))
-    patch.wabaId = typeof body.wabaId === "string" && body.wabaId.trim() ? body.wabaId.trim() : null;
+  if (typeof body.instanceName === "string" && body.instanceName.trim()) {
+    if (!nomeInstanciaValido(body.instanceName.trim()))
+      return NextResponse.json(
+        { ok: false, error: "Nome da instância: só letras, números, - e _ (2 a 64 caracteres)." },
+        { status: 400 },
+      );
+    patch.instanceName = body.instanceName.trim();
+  }
+  // Token vazio ou mascarado (••••1234) mantém o salvo; null remove.
+  if (body.instanceToken === null) patch.instanceToken = null;
+  else if (
+    typeof body.instanceToken === "string" &&
+    body.instanceToken.trim() &&
+    !body.instanceToken.startsWith("••••")
+  )
+    patch.instanceToken = body.instanceToken.trim();
   if (body.displayPhone === null || typeof body.displayPhone === "string")
     patch.displayPhone =
       typeof body.displayPhone === "string" && body.displayPhone.trim()
         ? body.displayPhone.trim()
         : null;
 
+  // Trocou de instância: aponta o webhook da nova pra cá.
+  const instancia = patch.instanceName ?? atual.instanceName;
+  if (instancia && (patch.instanceName || patch.instanceToken !== undefined)) {
+    const server = await getEvolutionServer();
+    if (!server)
+      return NextResponse.json(
+        { ok: false, error: "Salve antes a URL e a API key da Evolution." },
+        { status: 400 },
+      );
+    const token = patch.instanceToken !== undefined ? patch.instanceToken : atual.instanceToken;
+    const r = await setWaWebhook({
+      server: token ? { ...server, apiKey: token } : server,
+      instance: instancia,
+      webhookUrl: await urlWebhookWhatsapp(req),
+    });
+    if (!r.ok)
+      return NextResponse.json(
+        { ok: false, error: `Não consegui configurar o webhook da instância: ${r.error}` },
+        { status: 502 },
+      );
+  }
+
   try {
     const conta = await updateWaAccount(id, patch);
     if (!conta)
       return NextResponse.json({ ok: false, error: "Conta não encontrada." }, { status: 404 });
-    return NextResponse.json({
-      ok: true,
-      account: {
-        id: conta.id,
-        label: conta.label,
-        phoneNumberId: conta.phoneNumberId,
-        wabaId: conta.wabaId,
-        displayPhone: conta.displayPhone,
-        accessTokenMasked: maskSecret(conta.accessToken),
-      },
-    });
+    return NextResponse.json({ ok: true, account: semSegredo(conta) });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "";
-    const duplicada = msg.includes("wa_accounts_phone_number_id_key");
+    const duplicada = msg.includes("wa_accounts_instance_name_key");
     return NextResponse.json(
-      { ok: false, error: duplicada ? "Já existe uma conta com esse Phone Number ID." : "Não foi possível salvar." },
+      { ok: false, error: duplicada ? "Já existe uma conta com essa instância." : "Não foi possível salvar." },
       { status: duplicada ? 409 : 500 },
     );
   }
 }
 
+/** Remove só o cadastro daqui; a instância continua existindo na Evolution. */
 export async function DELETE(_req: Request, ctx: Ctx) {
   const auth = await requireUser();
   if (auth.error) return auth.error;

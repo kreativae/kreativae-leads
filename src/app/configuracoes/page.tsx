@@ -17,6 +17,8 @@ import {
   Pencil,
   Phone,
   Plus,
+  QrCode,
+  Unplug,
   Receipt,
   RefreshCw,
   Save,
@@ -113,32 +115,16 @@ interface CustoAnthropic {
 type GastoMensalAnthropic =
   | { ok: true; totalUsd: number; desde: string; ate: string }
   | { ok: false; error: string };
-interface CustoWhatsAppConta {
-  accountId: string;
-  label: string;
-  displayPhone: string | null;
-  ok: boolean;
-  erro?: string;
-  conversas: number;
-  custo: number;
-}
-interface CustoWhatsApp {
-  contas: CustoWhatsAppConta[];
-  totalConversas: number;
-  totalCusto: number;
-  periodoDias: number;
-  desde: string;
-  ate: string;
-}
 interface AutomationDefaults {
   style: string | null;
   includeAbout: boolean;
   waPauseMs: number;
-  templates: Record<"BR" | "PT", { name: string; language: string; bodyTemplate: string }>;
+  templates: Record<"BR" | "PT", { bodyTemplate: string }>;
 }
 
 type SettingsMeta = Record<string, SecretMeta & PlainMeta> & {
   wa_configured?: boolean;
+  wa_connected?: boolean;
   ig_configured?: boolean;
   resend_configured?: boolean;
   places_cost?: CustoPlaces;
@@ -243,42 +229,27 @@ function InstrucoesPanel({
   );
 }
 
-/** Template do WhatsApp por idioma: nome/idioma/corpo aprovados na Meta + qual conta usar. */
+/** Primeira mensagem do WhatsApp por idioma (contato frio) + qual conta usar. */
 function WaTemplateEditor({
   titulo,
-  nome,
-  idioma,
   corpo,
   contaId,
   contas,
-  onNome,
-  onIdioma,
   onCorpo,
   onConta,
 }: {
   titulo: string;
-  nome: string;
-  idioma: string;
   corpo: string;
   contaId: string;
   contas: { id: string; label: string }[];
-  onNome: (v: string) => void;
-  onIdioma: (v: string) => void;
   onCorpo: (v: string) => void;
   onConta: (v: string) => void;
 }) {
   return (
     <div className="space-y-3.5 rounded-xl border border-white/[0.07] bg-ink/60 p-5">
       <p className="text-[13px] font-bold text-zinc-100">{titulo}</p>
-      <PlainInput label="Nome do template" hint="Como foi salvo no WhatsApp Manager." value={nome} onChange={onNome} />
-      <PlainInput
-        label="Idioma"
-        hint="Código do idioma aprovado (ex.: pt_BR)."
-        value={idioma}
-        onChange={onIdioma}
-      />
       <div>
-        <label className="text-[12px] font-semibold text-zinc-400">Corpo do template</label>
+        <label className="text-[12px] font-semibold text-zinc-400">Primeira mensagem</label>
         <textarea
           value={corpo}
           onChange={(e) => onCorpo(e.target.value)}
@@ -286,8 +257,8 @@ function WaTemplateEditor({
           className="mt-1.5 w-full rounded-xl border border-white/[0.09] bg-ink px-4 py-3 text-[12.5px] leading-relaxed text-zinc-100 outline-none focus:border-volt/50"
         />
         <p className="mt-1 text-[11.5px] text-zinc-600">
-          Use {"{{empresa}}"} onde entra o nome da empresa — precisa bater com o corpo aprovado
-          na Meta.
+          Vai antes da abordagem quando ainda não existe conversa com o lead. Use{" "}
+          {"{{empresa}}"} onde entra o nome da empresa.
         </p>
       </div>
       <div>
@@ -312,7 +283,7 @@ function WaTemplateEditor({
 const SECRET_FIELDS = [
   "google_places_key",
   "serper_api_key",
-  "wa_app_secret",
+  "evolution_api_key",
   "ig_access_token",
   "resend_api_key",
   "anthropic_api_key",
@@ -320,6 +291,7 @@ const SECRET_FIELDS = [
 ];
 const PLAIN_FIELDS = [
   "wa_verify_token",
+  "evolution_url",
   "anthropic_model",
   "data_source",
   "ig_user_id",
@@ -327,11 +299,7 @@ const PLAIN_FIELDS = [
   "automation_style",
   "automation_include_about",
   "automation_wa_pause_ms",
-  "automation_wa_template_br_name",
-  "automation_wa_template_br_lang",
   "automation_wa_template_br_body",
-  "automation_wa_template_pt_name",
-  "automation_wa_template_pt_lang",
   "automation_wa_template_pt_body",
   "automation_wa_account_br",
   "automation_wa_account_pt",
@@ -347,7 +315,8 @@ export default function ConfiguracoesPage() {
     anthropic_model: ANTHROPIC_MODELS[0].id,
     data_source: "auto",
     wa_verify_token: "",
-    wa_app_secret: "",
+    evolution_url: "",
+    evolution_api_key: "",
     ig_access_token: "",
     ig_user_id: "",
     wa_enabled: "yes",
@@ -357,11 +326,7 @@ export default function ConfiguracoesPage() {
     automation_style: "",
     automation_include_about: "no",
     automation_wa_pause_ms: "15000",
-    automation_wa_template_br_name: "modelo_br",
-    automation_wa_template_br_lang: "pt_BR",
     automation_wa_template_br_body: "",
-    automation_wa_template_pt_name: "modelo_pt",
-    automation_wa_template_pt_lang: "pt_PT",
     automation_wa_template_pt_body: "",
     automation_wa_account_br: "",
     automation_wa_account_pt: "",
@@ -372,9 +337,6 @@ export default function ConfiguracoesPage() {
   const [copied, setCopied] = useState<string | null>(null);
   const [salvandoToken, setSalvandoToken] = useState(false);
   const [origin, setOrigin] = useState("");
-  const [waCusto, setWaCusto] = useState<CustoWhatsApp | null>(null);
-  const [waCustoErro, setWaCustoErro] = useState<string | null>(null);
-  const [waCustoCarregando, setWaCustoCarregando] = useState(true);
   const [gastoAnthropic, setGastoAnthropic] = useState<GastoMensalAnthropic | null>(null);
   const [gastoAnthropicCarregando, setGastoAnthropicCarregando] = useState(true);
   const [mostrarCustoIa, setMostrarCustoIa] = useState(false);
@@ -398,24 +360,6 @@ export default function ConfiguracoesPage() {
   const [waAccountsList, setWaAccountsList] = useState<{ id: string; label: string }[]>([]);
   const isOwner = useIsOwner();
   const { panelEnabled, easterEggEnabled } = useDebugToggles();
-
-  const carregarCustoWhatsApp = useCallback(async () => {
-    setWaCustoCarregando(true);
-    setWaCustoErro(null);
-    try {
-      const res = await fetch("/api/settings/wa-cost");
-      if (!res.ok) throw new Error();
-      setWaCusto((await res.json()) as CustoWhatsApp);
-    } catch {
-      setWaCustoErro("Não foi possível consultar a Meta agora.");
-    } finally {
-      setWaCustoCarregando(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    carregarCustoWhatsApp();
-  }, [carregarCustoWhatsApp]);
 
   const carregarGastoAnthropic = useCallback(async () => {
     setGastoAnthropicCarregando(true);
@@ -475,6 +419,7 @@ export default function ConfiguracoesPage() {
         data_source: data.data_source?.value || "auto",
         anthropic_model: data.anthropic_model?.value || ANTHROPIC_MODELS[0].id,
         wa_verify_token: data.wa_verify_token?.value ?? "",
+        evolution_url: data.evolution_url?.value ?? "",
         ig_user_id: data.ig_user_id?.value ?? "",
         resend_from_email: data.resend_from_email?.value ?? "",
         wa_enabled: data.wa_enabled?.value === "no" ? "no" : "yes",
@@ -483,16 +428,8 @@ export default function ConfiguracoesPage() {
         automation_include_about: data.automation_include_about?.value === "yes" ? "yes" : "no",
         automation_wa_pause_ms:
           data.automation_wa_pause_ms?.value || String(auto?.waPauseMs ?? 15_000),
-        automation_wa_template_br_name:
-          data.automation_wa_template_br_name?.value || auto?.templates.BR.name || "modelo_br",
-        automation_wa_template_br_lang:
-          data.automation_wa_template_br_lang?.value || auto?.templates.BR.language || "pt_BR",
         automation_wa_template_br_body:
           data.automation_wa_template_br_body?.value || auto?.templates.BR.bodyTemplate || "",
-        automation_wa_template_pt_name:
-          data.automation_wa_template_pt_name?.value || auto?.templates.PT.name || "modelo_pt",
-        automation_wa_template_pt_lang:
-          data.automation_wa_template_pt_lang?.value || auto?.templates.PT.language || "pt_PT",
         automation_wa_template_pt_body:
           data.automation_wa_template_pt_body?.value || auto?.templates.PT.bodyTemplate || "",
         automation_wa_account_br: data.automation_wa_account_br?.value ?? "",
@@ -534,8 +471,7 @@ export default function ConfiguracoesPage() {
         serper_api_key: "",
         anthropic_api_key: "",
         anthropic_admin_api_key: "",
-        wa_access_token: "",
-        wa_app_secret: "",
+        evolution_api_key: "",
         ig_access_token: "",
       }));
       setSavedAt(Date.now());
@@ -589,9 +525,8 @@ export default function ConfiguracoesPage() {
   }
 
   /**
-   * Gera E grava. O painel ao lado mostra o token para copiar assim que ele
-   * aparece; se dependesse do botao Salvar, era possivel colar na Meta um
-   * valor que o servidor nunca recebeu — e a verificacao falharia sem pista.
+   * Gera E grava o token do webhook. Trocar o token invalida a URL que as
+   * instâncias já têm — depois disso, "Reapontar webhook" em cada número.
    */
   async function generateVerifyToken() {
     const t = `kreatae-${Math.random().toString(36).slice(2, 10)}-${Date.now().toString(36)}`;
@@ -609,7 +544,7 @@ export default function ConfiguracoesPage() {
     }
   }
 
-  const webhookUrl = origin ? `${origin}/api/webhooks/whatsapp` : "/api/webhooks/whatsapp";
+  const webhookUrl = `${origin}/api/webhooks/whatsapp?token=${encodeURIComponent(values.wa_verify_token || "…")}`;
 
   return (
     <div className="space-y-6">
@@ -763,11 +698,11 @@ export default function ConfiguracoesPage() {
             </div>
           </Section>
 
-          {/* WhatsApp Cloud API */}
+          {/* WhatsApp (Evolution API) */}
           <Section
             icon={MessageSquare}
-            title="WhatsApp Cloud API (omnichannel)"
-            desc="Conecta o número oficial da empresa para receber e responder conversas aqui dentro."
+            title="WhatsApp (Evolution API)"
+            desc="Conecta os números da empresa pela Evolution API para receber e responder conversas aqui dentro."
           >
             <div className="space-y-4">
               <Toggle
@@ -776,11 +711,27 @@ export default function ConfiguracoesPage() {
                 label="Omnichannel ativo"
                 hint="Desligado, a aba Conversas some do menu e o WhatsApp fica fora do fluxo."
               />
+              <PlainInput
+                label="URL do servidor Evolution"
+                hint="Endereço onde a sua Evolution API está rodando, ex.: https://evo.kreativ.ae"
+                value={values.evolution_url}
+                onChange={(v) => setValues((s) => ({ ...s, evolution_url: v }))}
+                fromEnv={meta.evolution_url?.fromEnv}
+              />
+              <SecretInput
+                label="API key global"
+                hint="AUTHENTICATION_API_KEY do servidor Evolution. Salve antes de adicionar números."
+                masked={meta.evolution_api_key?.masked}
+                fromEnv={meta.evolution_api_key?.fromEnv}
+                value={values.evolution_api_key}
+                onChange={(v) => setValues((s) => ({ ...s, evolution_api_key: v }))}
+                onRemove={() => removeSecret("evolution_api_key")}
+              />
               <WaAccountsManager />
               <div>
                 <div className="flex items-center justify-between">
                   <label className="text-[12px] font-semibold text-zinc-400">
-                    Verify Token do webhook
+                    Token do webhook
                   </label>
                   <button
                     type="button"
@@ -794,49 +745,28 @@ export default function ConfiguracoesPage() {
                 <input
                   value={values.wa_verify_token}
                   onChange={(e) => setValues((s) => ({ ...s, wa_verify_token: e.target.value }))}
-                  placeholder="ex.: kreatae-x9f2…"
+                  placeholder="gerado sozinho ao adicionar o primeiro número"
                   className="mt-1.5 w-full rounded-xl border border-white/[0.09] bg-ink px-4 py-3 font-mono text-[12.5px] text-zinc-100 outline-none focus:border-volt/50"
                 />
               </div>
-              <SecretInput
-                label="App Secret (obrigatório)"
-                hint="Valida a assinatura dos webhooks. Sem ele o webhook recusa todo payload."
-                masked={meta.wa_app_secret?.masked}
-                value={values.wa_app_secret}
-                onChange={(v) => setValues((s) => ({ ...s, wa_app_secret: v }))}
-                onRemove={() => removeSecret("wa_app_secret")}
-              />
 
-              <InstrucoesPanel icon={Webhook} title="Como conectar na Meta">
+              <InstrucoesPanel icon={Webhook} title="Como conectar">
                 <ol className="list-decimal space-y-2 pl-4 text-[12.5px] leading-relaxed text-zinc-400">
-                  <li>Crie um app em <span className="text-zinc-200">developers.facebook.com</span> e adicione o produto <span className="text-zinc-200">WhatsApp</span>.</li>
-                  <li>Em <span className="text-zinc-200">API Setup</span>, copie o token permanente e o Phone Number ID e clique em <span className="text-zinc-200">Adicionar número</span> ao lado.</li>
-                  <li>Em <span className="text-zinc-200">Configuration → Webhook</span>, cadastre a URL abaixo com o Verify Token definido aqui — isso vale para todos os números, é o mesmo app da Meta.</li>
+                  <li>Preencha a URL e a API key global da Evolution e clique em <span className="text-zinc-200">Salvar</span>.</li>
+                  <li>Em <span className="text-zinc-200">Adicionar número</span>, dê um nome e escolha criar uma instância nova (ou usar uma que já existe na Evolution). O webhook é configurado sozinho.</li>
+                  <li>Clique no ícone de <span className="text-zinc-200">QR code</span> do número e leia com o WhatsApp do celular: <span className="text-zinc-200">Aparelhos conectados → Conectar um aparelho</span>.</li>
+                  <li>Pronto: mensagens recebidas aparecem em <span className="text-zinc-200">Conversas</span>, vinculadas aos leads, e o que for enviado pelo celular também aparece lá.</li>
                 </ol>
                 <CopyRow
-                  label="URL de callback"
+                  label="URL do webhook (já configurada nas instâncias criadas por aqui)"
                   value={webhookUrl}
                   copied={copied === "url"}
                   onCopy={() => copy(webhookUrl, "url")}
                 />
-                <CopyRow
-                  label={
-                    values.wa_verify_token && !meta.wa_verify_token?.value
-                      ? "Verify Token — ainda não salvo"
-                      : "Verify Token"
-                  }
-                  value={values.wa_verify_token || "(gere um token)"}
-                  copied={copied === "vt"}
-                  onCopy={() => copy(values.wa_verify_token, "vt")}
-                />
-                <ol start={4} className="mt-2 list-decimal space-y-2 pl-4 text-[12.5px] leading-relaxed text-zinc-400">
-                  <li>Assine o campo <span className="text-zinc-200">messages</span> no webhook.</li>
-                  <li>No Business Settings, dê acesso à conta do WhatsApp (WABA) para o system user do app.</li>
-                  <li>Pronto: mensagens recebidas aparecem na aba <span className="text-zinc-200">Conversas</span> e são vinculadas aos leads automaticamente — a resposta sai pelo número certo, mesmo com mais de um cadastrado.</li>
-                </ol>
                 <NotaInfo>
-                  Nota da Meta: fora da janela de 24h após a última mensagem do cliente,
-                  a API exige mensagens de template pré-aprovadas.
+                  Para uma instância configurada à mão no painel da Evolution, use a URL acima com
+                  os eventos MESSAGES_UPSERT, MESSAGES_UPDATE e CONNECTION_UPDATE e ligue
+                  “Webhook base64” para receber mídias.
                 </NotaInfo>
               </InstrucoesPanel>
             </div>
@@ -851,7 +781,7 @@ export default function ConfiguracoesPage() {
             <div className="space-y-4">
               <SecretInput
                 label="Access Token (Meta)"
-                hint="Mesmo app do WhatsApp, com instagram_basic e instagram_manage_insights."
+                hint="Token de um app da Meta com instagram_basic e instagram_manage_insights."
                 masked={meta.ig_access_token?.masked}
                 fromEnv={meta.ig_access_token?.fromEnv}
                 value={values.ig_access_token}
@@ -979,27 +909,19 @@ export default function ConfiguracoesPage() {
               </div>
 
               <WaTemplateEditor
-                titulo="Template do WhatsApp — Brasil"
-                nome={values.automation_wa_template_br_name}
-                idioma={values.automation_wa_template_br_lang}
+                titulo="WhatsApp — Brasil"
                 corpo={values.automation_wa_template_br_body}
                 contaId={values.automation_wa_account_br}
                 contas={waAccountsList}
-                onNome={(v) => setValues((s) => ({ ...s, automation_wa_template_br_name: v }))}
-                onIdioma={(v) => setValues((s) => ({ ...s, automation_wa_template_br_lang: v }))}
                 onCorpo={(v) => setValues((s) => ({ ...s, automation_wa_template_br_body: v }))}
                 onConta={(v) => setValues((s) => ({ ...s, automation_wa_account_br: v }))}
               />
 
               <WaTemplateEditor
-                titulo="Template do WhatsApp — Portugal"
-                nome={values.automation_wa_template_pt_name}
-                idioma={values.automation_wa_template_pt_lang}
+                titulo="WhatsApp — Portugal"
                 corpo={values.automation_wa_template_pt_body}
                 contaId={values.automation_wa_account_pt}
                 contas={waAccountsList}
-                onNome={(v) => setValues((s) => ({ ...s, automation_wa_template_pt_name: v }))}
-                onIdioma={(v) => setValues((s) => ({ ...s, automation_wa_template_pt_lang: v }))}
                 onCorpo={(v) => setValues((s) => ({ ...s, automation_wa_template_pt_body: v }))}
                 onConta={(v) => setValues((s) => ({ ...s, automation_wa_account_pt: v }))}
               />
@@ -1010,12 +932,8 @@ export default function ConfiguracoesPage() {
                 <ol className="list-decimal space-y-2 pl-4 text-[12.5px] leading-relaxed text-zinc-400">
                   <li>O texto sai pronto do próprio sistema — mesma Abordagem pronta do drawer, considerando se o lead tem site e o diagnóstico coletado (estilo e parágrafo “sobre” seguem o que está configurado ao lado).</li>
                   <li>WhatsApp usa a conta escolhida por idioma acima (ou detecta automaticamente pelas contas cadastradas); e-mail usa o Resend, configurado nesta página.</li>
-                  <li>Sem conversa aberta, tenta o template correspondente ao idioma do lead antes de cair pra e-mail.</li>
+                  <li>Sem conversa com o lead, a primeira mensagem do idioma dele vai antes da abordagem. Sem número de WhatsApp disponível, cai pra e-mail.</li>
                 </ol>
-                <NotaInfo>
-                  Nome e idioma do template têm que bater exatamente com o que foi aprovado
-                  no WhatsApp Manager, ou o envio é rejeitado pela Meta.
-                </NotaInfo>
               </InstrucoesPanel>
             </div>
           </Section>
@@ -1051,14 +969,20 @@ export default function ConfiguracoesPage() {
                 detail={meta.google_places_key?.set ? `Chave ${meta.google_places_key.masked}` : "Não configurado"}
               />
               <StatusChip
-                label="WhatsApp Cloud API"
+                label="WhatsApp (Evolution)"
                 active={!!meta.wa_configured}
-                detail={meta.wa_configured ? "Token + Phone ID ok" : "Aguardando configuração"}
+                detail={
+                  !meta.evolution_api_key?.set
+                    ? "Servidor não configurado"
+                    : meta.wa_configured
+                      ? "Instância cadastrada"
+                      : "Nenhum número ainda"
+                }
               />
               <StatusChip
-                label="Webhook assinado"
-                active={!!meta.wa_app_secret?.set}
-                detail={meta.wa_app_secret?.set ? "Assinatura validada" : "App Secret ausente (opcional)"}
+                label="Celular conectado"
+                active={!!meta.wa_connected}
+                detail={meta.wa_connected ? "Recebendo mensagens" : "Leia o QR code"}
               />
               <StatusChip
                 label="E-mail (Resend)"
@@ -1139,20 +1063,6 @@ export default function ConfiguracoesPage() {
             </Section>
           )}
 
-          {/* Custo Meta */}
-          <Section
-            icon={Receipt}
-            title="Custo do WhatsApp (Meta)"
-            desc="Valor real de conversas cobradas pela Meta, direto da API de analytics de cada número."
-            className="xl:col-span-2"
-          >
-            <CustoWhatsAppBlock
-              custo={waCusto}
-              erro={waCustoErro}
-              carregando={waCustoCarregando}
-              onRecarregar={carregarCustoWhatsApp}
-            />
-          </Section>
         </div>
       )}
     </div>
@@ -1432,122 +1342,6 @@ function CustoAnthropicBlock({
   );
 }
 
-function CustoWhatsAppBlock({
-  custo,
-  erro,
-  carregando,
-  onRecarregar,
-}: {
-  custo: CustoWhatsApp | null;
-  erro: string | null;
-  carregando: boolean;
-  onRecarregar: () => void;
-}) {
-  if (carregando && !custo) {
-    return (
-      <p className="flex items-center gap-2 text-[12.5px] text-zinc-500">
-        <Loader2 className="h-3.5 w-3.5 animate-spin" /> Consultando a Meta…
-      </p>
-    );
-  }
-  if (erro && !custo) {
-    return (
-      <div className="space-y-3">
-        <p className="text-[12.5px] text-red-400">{erro}</p>
-        <button
-          type="button"
-          onClick={onRecarregar}
-          className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-[11.5px] font-semibold text-zinc-300 hover:border-white/20"
-        >
-          <RefreshCw className="h-3 w-3" /> Tentar de novo
-        </button>
-      </div>
-    );
-  }
-  if (!custo) return null;
-
-  const comErro = custo.contas.filter((c) => !c.ok);
-  return (
-    <div className="space-y-3.5">
-      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
-        <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
-          <div>
-            <p className="text-[10.5px] font-semibold uppercase tracking-wide text-zinc-500">
-              Total últimos {custo.periodoDias} dias
-            </p>
-            <p className="font-display text-[28px] font-bold leading-tight text-white">
-              {custo.totalCusto.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </p>
-          </div>
-          <div className="pb-1 text-[12.5px] text-zinc-400">
-            <span className="font-semibold text-zinc-200 tabular-nums">
-              {custo.totalConversas.toLocaleString("pt-BR")}
-            </span>{" "}
-            conversa{custo.totalConversas === 1 ? "" : "s"} cobrada
-            {custo.totalConversas === 1 ? "" : "s"} · {formatDate(custo.desde)} até{" "}
-            {formatDate(custo.ate)}
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={onRecarregar}
-          disabled={carregando}
-          className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-[11.5px] font-semibold text-zinc-300 hover:border-white/20 disabled:opacity-50"
-        >
-          <RefreshCw className={`h-3 w-3 ${carregando ? "animate-spin" : ""}`} /> Atualizar
-        </button>
-      </div>
-
-      {custo.contas.length > 1 && (
-        <div className="space-y-1.5">
-          {custo.contas.map((c) => (
-            <div
-              key={c.accountId}
-              className="flex items-center justify-between rounded-xl border border-white/[0.07] bg-ink/60 px-4 py-2.5 text-[12.5px]"
-            >
-              <span className="text-zinc-300">
-                {c.label}
-                {c.displayPhone && <span className="text-zinc-500"> · {c.displayPhone}</span>}
-              </span>
-              {c.ok ? (
-                <span className="tabular-nums text-zinc-200">
-                  {c.custo.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ·{" "}
-                  {c.conversas.toLocaleString("pt-BR")} conversas
-                </span>
-              ) : (
-                <span className="text-red-400/80">{c.erro}</span>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-
-      {comErro.length > 0 && custo.contas.length === 1 && (
-        <p className="text-[12px] text-red-400/80">{comErro[0].erro}</p>
-      )}
-
-      <p className="rounded-xl border border-white/[0.07] bg-ink/60 px-4 py-3 text-[11.5px] leading-relaxed text-zinc-500">
-        Valor direto do endpoint de analytics de conversas da Meta (não é
-        estimativa local) — a Meta cobra por{" "}
-        <span className="text-zinc-400">conversa</span>, não por chamada de
-        API, e o preço varia por categoria (marketing, utilidade, serviço) e
-        país. A moeda é a configurada na sua Business Manager — confira o
-        valor exato faturado em{" "}
-        <a
-          href="https://business.facebook.com/billing_hub"
-          target="_blank"
-          rel="noreferrer"
-          className="text-volt hover:underline"
-        >
-          Billing Hub
-        </a>
-        . O Instagram Business Discovery (usado no enriquecimento de leads)
-        não tem custo.
-      </p>
-    </div>
-  );
-}
-
 function Section({
   icon: Icon,
   title,
@@ -1582,77 +1376,100 @@ function Section({
 interface WaAccountApi {
   id: string;
   label: string;
-  phoneNumberId: string;
-  wabaId: string | null;
+  instanceName: string | null;
   displayPhone: string | null;
-  accessTokenMasked: string | null;
+  connectionState: string | null;
+  instanceTokenMasked: string | null;
 }
 
-const FORM_VAZIO = { label: "", phoneNumberId: "", wabaId: "", accessToken: "", displayPhone: "" };
+const FORM_VAZIO = { label: "", instanceName: "", instanceToken: "", displayPhone: "", criar: true };
 
-const QUALIDADE_LABEL: Record<string, { label: string; className: string }> = {
-  GREEN: { label: "Qualidade alta", className: "text-emerald-400" },
-  YELLOW: { label: "Qualidade média", className: "text-amber-300" },
-  RED: { label: "Qualidade baixa", className: "text-rose-400" },
-  UNKNOWN: { label: "Qualidade desconhecida", className: "text-zinc-500" },
+const ESTADO_LABEL: Record<string, { label: string; className: string }> = {
+  open: { label: "Conectado", className: "text-emerald-400" },
+  connecting: { label: "Aguardando QR code", className: "text-amber-300" },
+  close: { label: "Desconectado", className: "text-rose-400" },
+  unknown: { label: "Estado desconhecido", className: "text-zinc-500" },
 };
 
-interface SaudeConta {
+interface ConexaoConta {
   estado: "carregando" | "ok" | "erro";
-  qualidade?: string | null;
-  tier?: string | null;
+  state?: string;
+  qrBase64?: string | null;
+  pairingCode?: string | null;
   erro?: string;
 }
 
+/** "Kreativ Brasil" → "kreativ-brasil": sugestão de nome de instância. */
+function slugInstancia(v: string): string {
+  return v
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40);
+}
+
 /**
- * Lista de numeros de WhatsApp da empresa. Cada um tem seu proprio token e
- * Phone Number ID — o App Secret e o Verify Token continuam nos campos
- * globais acima, porque sao do WEBHOOK (um so app da Meta), nao de um
- * numero especifico.
+ * Números de WhatsApp da empresa — cada um é uma instância na Evolution.
+ * A URL e a API key do servidor ficam nos campos globais acima.
  */
 function WaAccountsManager() {
-  const isOwner = useIsOwner();
   const [contas, setContas] = useState<WaAccountApi[] | null>(null);
   const [editando, setEditando] = useState<string | "novo" | null>(null);
   const [form, setForm] = useState(FORM_VAZIO);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const [saude, setSaude] = useState<Record<string, SaudeConta>>({});
+  const [conexao, setConexao] = useState<Record<string, ConexaoConta>>({});
+  const [qrAberto, setQrAberto] = useState<string | null>(null);
 
-  async function verificarSaude(id: string) {
-    setSaude((s) => ({ ...s, [id]: { estado: "carregando" } }));
-    const res = await fetch("/api/settings/test", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind: "wa_account", id }),
-    });
-    const data = (await res.json()) as {
-      ok: boolean;
-      error?: string;
-      qualityRating?: string | null;
-      messagingLimitTier?: string | null;
-    };
-    setSaude((s) => ({
-      ...s,
-      [id]: data.ok
-        ? { estado: "ok", qualidade: data.qualityRating, tier: data.messagingLimitTier }
-        : { estado: "erro", erro: data.error ?? "Falha ao verificar." },
-    }));
-  }
+  const verificarConexao = useCallback(async (id: string, silencioso = false) => {
+    if (!silencioso) setConexao((s) => ({ ...s, [id]: { estado: "carregando" } }));
+    try {
+      const res = await fetch(`/api/wa-accounts/${id}/connect`);
+      const data = (await res.json()) as {
+        ok: boolean;
+        error?: string;
+        state?: string;
+        qrBase64?: string | null;
+        pairingCode?: string | null;
+      };
+      setConexao((s) => ({
+        ...s,
+        [id]: data.ok
+          ? { estado: "ok", state: data.state, qrBase64: data.qrBase64, pairingCode: data.pairingCode }
+          : { estado: "erro", erro: data.error ?? "Falha ao consultar a Evolution." },
+      }));
+      return data.state;
+    } catch {
+      setConexao((s) => ({ ...s, [id]: { estado: "erro", erro: "Sem resposta do servidor." } }));
+      return undefined;
+    }
+  }, []);
 
   const carregar = useCallback(async () => {
     const res = await fetch("/api/wa-accounts");
     const data = (await res.json()) as { accounts: WaAccountApi[] };
     setContas(data.accounts);
-    // Checa a qualidade sozinho ao carregar — antes so acontecia se alguem
-    // lembrasse de clicar "Verificar", o que na pratica quer dizer nunca.
-    // Uma queda de qualidade so seria percebida quando um envio ja falhasse.
-    for (const c of data.accounts) verificarSaude(c.id);
-  }, []);
+    for (const c of data.accounts) if (c.instanceName) verificarConexao(c.id, true);
+  }, [verificarConexao]);
 
   useEffect(() => {
     carregar();
   }, [carregar]);
+
+  // Com o QR aberto, renova a cada 15s (o código expira) até conectar.
+  useEffect(() => {
+    if (!qrAberto) return;
+    const t = setInterval(async () => {
+      const st = await verificarConexao(qrAberto, true);
+      if (st === "open") {
+        setQrAberto(null);
+        carregar();
+      }
+    }, 15_000);
+    return () => clearInterval(t);
+  }, [qrAberto, verificarConexao, carregar]);
 
   function abrirNovo() {
     setForm(FORM_VAZIO);
@@ -1663,10 +1480,10 @@ function WaAccountsManager() {
   function abrirEdicao(c: WaAccountApi) {
     setForm({
       label: c.label,
-      phoneNumberId: c.phoneNumberId,
-      wabaId: c.wabaId ?? "",
-      accessToken: "",
+      instanceName: c.instanceName ?? "",
+      instanceToken: "",
       displayPhone: c.displayPhone ?? "",
+      criar: false,
     });
     setErro(null);
     setEditando(c.id);
@@ -1680,31 +1497,59 @@ function WaAccountsManager() {
       const res = await fetch(novo ? "/api/wa-accounts" : `/api/wa-accounts/${editando}`, {
         method: novo ? "POST" : "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          label: form.label,
+          instanceName: form.instanceName,
+          instanceToken: form.instanceToken,
+          displayPhone: form.displayPhone,
+          create: novo && form.criar,
+        }),
       });
-      const data = (await res.json()) as { ok: boolean; error?: string };
+      const data = (await res.json()) as { ok: boolean; error?: string; account?: WaAccountApi };
       if (!data.ok) {
         setErro(data.error ?? "Não foi possível salvar.");
         return;
       }
       setEditando(null);
       await carregar();
+      if (novo && data.account) {
+        setQrAberto(data.account.id);
+        verificarConexao(data.account.id);
+      }
     } finally {
       setSalvando(false);
     }
   }
 
+  async function abrirQr(id: string) {
+    setQrAberto(id);
+    await verificarConexao(id);
+  }
+
+  async function desconectar(id: string) {
+    if (!window.confirm("Desconectar o celular deste número? Pra voltar, é só ler o QR code de novo."))
+      return;
+    await fetch(`/api/wa-accounts/${id}/connect`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "logout" }),
+    });
+    await carregar();
+  }
+
   async function remover(id: string) {
-    if (!window.confirm("Remover este número? Conversas já recebidas continuam salvas, mas não será mais possível responder por ele."))
+    if (!window.confirm("Remover este número daqui? A instância continua na Evolution e as conversas já recebidas ficam salvas, mas não será mais possível responder por ele."))
       return;
     await fetch(`/api/wa-accounts/${id}`, { method: "DELETE" });
     await carregar();
   }
 
+  const qr = qrAberto ? conexao[qrAberto] : null;
+
   return (
     <div className="space-y-2.5">
       <div className="flex items-center justify-between">
-        <label className="text-[12px] font-semibold text-zinc-400">Números conectados</label>
+        <label className="text-[12px] font-semibold text-zinc-400">Números</label>
         {editando === null && (
           <button
             type="button"
@@ -1725,72 +1570,143 @@ function WaAccountsManager() {
         </p>
       ) : (
         <div className="space-y-2">
-          {contas.map((c) => (
-            <div
-              key={c.id}
-              className="flex items-center gap-3 rounded-xl border border-white/[0.09] bg-ink px-4 py-3"
-            >
-              <Phone className="h-4 w-4 shrink-0 text-volt" />
-              <div className="min-w-0 flex-1">
-                <p className="text-[13px] font-semibold text-zinc-100">{c.label}</p>
-                <p className="truncate font-mono text-[11.5px] text-zinc-500">
-                  {c.displayPhone ?? c.phoneNumberId} · Token {c.accessTokenMasked}
-                </p>
-                {saude[c.id]?.estado === "ok" && (
-                  <p className="mt-1 text-[11px] font-semibold">
-                    <span
-                      className={
-                        QUALIDADE_LABEL[saude[c.id]?.qualidade ?? "UNKNOWN"]?.className ??
-                        "text-zinc-500"
-                      }
-                    >
-                      {QUALIDADE_LABEL[saude[c.id]?.qualidade ?? "UNKNOWN"]?.label ??
-                        "Qualidade desconhecida"}
-                    </span>
-                    {saude[c.id]?.tier && (
-                      <span className="text-zinc-600"> · Limite: {saude[c.id]?.tier}</span>
+          {contas.map((c) => {
+            const cx = conexao[c.id];
+            const st = cx?.state ?? c.connectionState ?? "unknown";
+            const rotulo = ESTADO_LABEL[st] ?? ESTADO_LABEL.unknown;
+            return (
+              <div
+                key={c.id}
+                className="flex flex-wrap items-center gap-3 rounded-xl border border-white/[0.09] bg-ink px-4 py-3"
+              >
+                <Phone className="h-4 w-4 shrink-0 text-volt" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[13px] font-semibold text-zinc-100">{c.label}</p>
+                  <p className="truncate font-mono text-[11.5px] text-zinc-500">
+                    {c.instanceName ? (
+                      <>
+                        {c.displayPhone ?? "sem número ainda"} · instância {c.instanceName}
+                      </>
+                    ) : (
+                      <span className="text-amber-300">
+                        Conta antiga da Meta — edite e informe a instância da Evolution
+                      </span>
                     )}
                   </p>
-                )}
-                {saude[c.id]?.estado === "erro" && (
-                  <p className="mt-1 text-[11px] font-semibold text-rose-400">
-                    {saude[c.id]?.erro}
-                  </p>
-                )}
-              </div>
-              {isOwner && (
-                <button
-                  type="button"
-                  onClick={() => verificarSaude(c.id)}
-                  disabled={saude[c.id]?.estado === "carregando"}
-                  title="Verificar qualidade da conta na Meta"
-                  className="shrink-0 rounded-lg border border-white/[0.08] p-2 text-zinc-400 transition-colors hover:border-volt/40 hover:text-volt disabled:opacity-50"
-                >
-                  {saude[c.id]?.estado === "carregando" ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <RefreshCw className="h-3.5 w-3.5" />
+                  {c.instanceName && (
+                    <p className="mt-1 text-[11px] font-semibold">
+                      {cx?.estado === "erro" ? (
+                        <span className="text-rose-400">{cx.erro}</span>
+                      ) : (
+                        <span className={rotulo.className}>{rotulo.label}</span>
+                      )}
+                    </p>
                   )}
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => abrirEdicao(c)}
-                title="Editar"
-                className="shrink-0 rounded-lg border border-white/[0.08] p-2 text-zinc-400 transition-colors hover:border-volt/40 hover:text-volt"
-              >
-                <Pencil className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => remover(c.id)}
-                title="Remover"
-                className="shrink-0 rounded-lg border border-white/[0.08] p-2 text-zinc-400 transition-colors hover:border-rose-400/40 hover:text-rose-300"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
+                </div>
+                <div className="flex shrink-0 gap-1.5">
+                  {c.instanceName && st !== "open" && (
+                    <button
+                      type="button"
+                      onClick={() => abrirQr(c.id)}
+                      title="Conectar celular (QR code)"
+                      className="rounded-lg border border-white/[0.08] p-2 text-zinc-400 transition-colors hover:border-volt/40 hover:text-volt"
+                    >
+                      <QrCode className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                  {c.instanceName && st === "open" && (
+                    <button
+                      type="button"
+                      onClick={() => desconectar(c.id)}
+                      title="Desconectar celular"
+                      className="rounded-lg border border-white/[0.08] p-2 text-zinc-400 transition-colors hover:border-rose-400/40 hover:text-rose-300"
+                    >
+                      <Unplug className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                  {c.instanceName && (
+                    <button
+                      type="button"
+                      onClick={() => verificarConexao(c.id)}
+                      disabled={cx?.estado === "carregando"}
+                      title="Atualizar estado da conexão"
+                      className="rounded-lg border border-white/[0.08] p-2 text-zinc-400 transition-colors hover:border-volt/40 hover:text-volt disabled:opacity-50"
+                    >
+                      {cx?.estado === "carregando" ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <RefreshCw className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => abrirEdicao(c)}
+                    title="Editar"
+                    className="rounded-lg border border-white/[0.08] p-2 text-zinc-400 transition-colors hover:border-volt/40 hover:text-volt"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => remover(c.id)}
+                    title="Remover"
+                    className="rounded-lg border border-white/[0.08] p-2 text-zinc-400 transition-colors hover:border-rose-400/40 hover:text-rose-300"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {qrAberto && (
+        <div className="rounded-xl border border-volt/25 bg-volt/[0.04] p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-[13px] font-bold text-zinc-100">Conectar o celular</p>
+              <p className="mt-1 text-[12px] leading-relaxed text-zinc-400">
+                No WhatsApp do celular: Configurações → Aparelhos conectados → Conectar um aparelho,
+                e aponte para o código. Ele se renova sozinho.
+              </p>
             </div>
-          ))}
+            <button
+              type="button"
+              onClick={() => setQrAberto(null)}
+              title="Fechar"
+              className="shrink-0 rounded-lg p-1.5 text-zinc-500 hover:text-zinc-100"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="mt-3 flex flex-col items-center gap-2">
+            {!qr || qr.estado === "carregando" ? (
+              <Loader2 className="my-10 h-6 w-6 animate-spin text-zinc-500" />
+            ) : qr.estado === "erro" ? (
+              <p className="text-[12px] text-rose-300">{qr.erro}</p>
+            ) : qr.state === "open" ? (
+              <p className="flex items-center gap-1.5 text-[12.5px] font-semibold text-emerald-400">
+                <CheckCircle2 className="h-4 w-4" /> Conectado.
+              </p>
+            ) : qr.qrBase64 ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={qr.qrBase64}
+                alt="QR code para conectar o WhatsApp"
+                className="h-56 w-56 rounded-lg bg-white p-2"
+              />
+            ) : (
+              <p className="text-[12px] text-zinc-400">A Evolution ainda não gerou o QR code — aguarde alguns segundos.</p>
+            )}
+            {qr?.pairingCode && qr.state !== "open" && (
+              <p className="text-[12px] text-zinc-400">
+                Ou use o código de pareamento:{" "}
+                <span className="font-mono font-bold tracking-widest text-zinc-100">{qr.pairingCode}</span>
+              </p>
+            )}
+          </div>
         </div>
       )}
 
@@ -1798,28 +1714,60 @@ function WaAccountsManager() {
         <div className="space-y-2.5 rounded-xl border border-volt/25 bg-volt/[0.04] p-4">
           <input
             value={form.label}
-            onChange={(e) => setForm((f) => ({ ...f, label: e.target.value }))}
+            onChange={(e) =>
+              setForm((f) => ({
+                ...f,
+                label: e.target.value,
+                // Sugere o nome da instância enquanto ninguém mexeu nele.
+                instanceName:
+                  editando === "novo" && (!f.instanceName || f.instanceName === slugInstancia(f.label))
+                    ? slugInstancia(e.target.value)
+                    : f.instanceName,
+              }))
+            }
             placeholder="Nome (ex.: Brasil, Portugal)"
             className="w-full rounded-lg border border-white/[0.09] bg-ink px-3.5 py-2.5 text-[12.5px] text-zinc-100 outline-none focus:border-volt/50"
           />
+          {editando === "novo" && (
+            <div className="grid grid-cols-2 gap-2 text-[12px]">
+              {[
+                { v: true, t: "Criar instância nova" },
+                { v: false, t: "Usar instância existente" },
+              ].map((o) => (
+                <button
+                  key={String(o.v)}
+                  type="button"
+                  onClick={() => setForm((f) => ({ ...f, criar: o.v }))}
+                  className={`rounded-lg border px-3 py-2 font-semibold transition-colors ${
+                    form.criar === o.v
+                      ? "border-volt/50 bg-volt/10 text-volt"
+                      : "border-white/[0.09] text-zinc-400 hover:text-zinc-100"
+                  }`}
+                >
+                  {o.t}
+                </button>
+              ))}
+            </div>
+          )}
           <input
-            value={form.accessToken}
-            onChange={(e) => setForm((f) => ({ ...f, accessToken: e.target.value }))}
-            placeholder={editando === "novo" ? "Access Token (Meta)" : "Access Token — deixe em branco para manter o atual"}
-            className="w-full rounded-lg border border-white/[0.09] bg-ink px-3.5 py-2.5 font-mono text-[12.5px] text-zinc-100 outline-none focus:border-volt/50"
-          />
-          <input
-            value={form.phoneNumberId}
-            onChange={(e) => setForm((f) => ({ ...f, phoneNumberId: e.target.value }))}
-            placeholder="Phone Number ID"
+            value={form.instanceName}
+            onChange={(e) => setForm((f) => ({ ...f, instanceName: e.target.value.replace(/\s+/g, "-") }))}
+            placeholder="Nome da instância na Evolution (ex.: kreativ-brasil)"
             className="w-full rounded-lg border border-white/[0.09] bg-ink px-3.5 py-2.5 font-mono text-[12.5px] text-zinc-100 outline-none focus:border-volt/50"
           />
           <div className="grid grid-cols-2 gap-2.5">
             <input
-              value={form.wabaId}
-              onChange={(e) => setForm((f) => ({ ...f, wabaId: e.target.value }))}
-              placeholder="WABA ID (opcional)"
-              className="w-full rounded-lg border border-white/[0.09] bg-ink px-3.5 py-2.5 font-mono text-[12.5px] text-zinc-100 outline-none focus:border-volt/50"
+              value={form.instanceToken}
+              onChange={(e) => setForm((f) => ({ ...f, instanceToken: e.target.value }))}
+              placeholder={
+                editando === "novo"
+                  ? form.criar
+                    ? "API key da instância (gerada sozinha)"
+                    : "API key da instância (opcional)"
+                  : "API key da instância — em branco mantém"
+              }
+              disabled={editando === "novo" && form.criar}
+              className="w-full rounded-lg border border-white/[0.09] bg-ink px-3.5 py-2.5 font-mono text-[12.5px] text-zinc-100 outline-none focus:border-volt/50 disabled:opacity-50"
             />
             <input
               value={form.displayPhone}
@@ -1837,7 +1785,7 @@ function WaAccountsManager() {
               className="inline-flex items-center gap-1.5 rounded-full bg-volt px-3.5 py-2 text-[12px] font-bold text-onvolt disabled:opacity-50"
             >
               {salvando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
-              Salvar
+              {editando === "novo" && form.criar ? "Criar e conectar" : "Salvar"}
             </button>
             <button
               type="button"
