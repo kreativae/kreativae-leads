@@ -4,7 +4,7 @@ import { getSetting, getWaAccount, type SettingKey } from "@/lib/settings-db";
 
 export const dynamic = "force-dynamic";
 
-const REVEALABLE_SETTINGS: SettingKey[] = ["google_places_key", "wa_app_secret", "ig_access_token"];
+const REVEALABLE_SETTINGS: SettingKey[] = ["google_places_key", "evolution_api_key", "ig_access_token"];
 
 /**
  * Mostra o valor real de um segredo — normalmente a UI só devolve uma
@@ -47,7 +47,7 @@ export async function POST(req: Request) {
       req,
       detail: `wa_account:${conta.label}`,
     });
-    return NextResponse.json({ ok: true, value: conta.accessToken });
+    return NextResponse.json({ ok: true, value: conta.instanceToken });
   }
 
   return NextResponse.json({ ok: false, error: "Tipo inválido." }, { status: 400 });
