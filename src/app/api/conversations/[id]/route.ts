@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { conversations, leads, messages } from "@/db/schema";
 import { asc, eq } from "drizzle-orm";
-import { getWaAccount } from "@/lib/settings-db";
+import { getEnvioWa, getWaAccount } from "@/lib/settings-db";
 import { sendWaMedia, sendWaText, waMediaTypeFromMime } from "@/lib/whatsapp";
 import { requireUser } from "@/lib/auth";
 import { logEvent } from "@/lib/system-log";
@@ -126,29 +126,24 @@ export async function POST(req: Request, ctx: Ctx) {
       { status: 400 },
     );
 
+  const envio = await getEnvioWa(conta);
+  if ("error" in envio)
+    return NextResponse.json({ ok: false, error: envio.error }, { status: 400 });
+
   const tipoMidia = mediaUrl ? waMediaTypeFromMime(mimeType) : null;
   const result = mediaUrl
     ? await sendWaMedia({
-        accessToken: conta.accessToken,
-        phoneNumberId: conta.phoneNumberId,
+        ...envio,
         to: convo.contactPhone,
         type: tipoMidia!,
         link: mediaUrl,
+        mimeType,
         caption: caption || undefined,
         filename: filename || undefined,
       })
-    : await sendWaText({
-        accessToken: conta.accessToken,
-        phoneNumberId: conta.phoneNumberId,
-        to: convo.contactPhone,
-        body: text,
-      });
+    : await sendWaText({ ...envio, to: convo.contactPhone, body: text });
 
   if (!result.ok) {
-    const hint =
-      result.error?.includes("131030") || result.error?.includes("24")
-        ? " Possível causa: a janela de 24h da conversa expirou — a Meta exige uma mensagem de template para reabrir o contato."
-        : "";
     await logEvent({
       source: "wa_send",
       status: "error",
@@ -157,7 +152,7 @@ export async function POST(req: Request, ctx: Ctx) {
       leadId: convo.leadId,
     });
     return NextResponse.json(
-      { ok: false, error: (result.error ?? "Falha no envio.") + hint },
+      { ok: false, error: result.error ?? "Falha no envio." },
       { status: 502 },
     );
   }
@@ -183,6 +178,12 @@ export async function POST(req: Request, ctx: Ctx) {
       mediaUrl: mediaUrl || null,
       mimeType: mediaUrl ? mimeType : null,
       fileName: mediaUrl ? filename || null : null,
+    })
+    // O eco do envio pelo webhook pode chegar antes deste insert: aí a linha
+    // já existe com o mesmo waMessageId e só completamos com o que é nosso.
+    .onConflictDoUpdate({
+      target: messages.waMessageId,
+      set: { mediaUrl: mediaUrl || null, fileName: mediaUrl ? filename || null : null },
     })
     .returning();
 

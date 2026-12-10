@@ -1,5 +1,7 @@
 import { db } from "@/db";
 import { settings, waAccounts } from "@/db/schema";
+import { garantirColunasWaAccounts } from "@/lib/garantir-colunas";
+import { normalizarBaseUrl, type EvolutionServer } from "@/lib/whatsapp";
 import { asc, eq } from "drizzle-orm";
 import { ANTHROPIC_MODELS } from "@/lib/anthropic-models";
 
@@ -10,8 +12,9 @@ export const SETTING_KEYS = [
   "anthropic_admin_api_key",
   "anthropic_model",
   "data_source", // auto | osm | places
-  "wa_verify_token",
-  "wa_app_secret",
+  "wa_verify_token", // token secreto na URL do webhook da Evolution (?token=)
+  "evolution_url",
+  "evolution_api_key",
   "ig_access_token",
   "ig_user_id",
   "wa_enabled",
@@ -22,11 +25,7 @@ export const SETTING_KEYS = [
   "automation_style", // "" (aleatório) | consultivo | direto | proximo | curto | pergunta
   "automation_include_about",
   "automation_wa_pause_ms",
-  "automation_wa_template_br_name",
-  "automation_wa_template_br_lang",
   "automation_wa_template_br_body",
-  "automation_wa_template_pt_name",
-  "automation_wa_template_pt_lang",
   "automation_wa_template_pt_body",
   "automation_wa_account_br",
   "automation_wa_account_pt",
@@ -35,21 +34,6 @@ export const SETTING_KEYS = [
   "nav_order", // JSON com a ordem dos hrefs do menu lateral — compartilhada, nao por navegador
   "comandos_modelos", // JSON com os modelos salvos da aba Comandos — compartilhados entre a equipe
 ] as const;
-
-/**
- * Chaves legadas de quando so um numero de WhatsApp era suportado. Fora do
- * SettingKey e da tela de Configuracoes de proposito: hoje so servem para
- * o migrador automatico de listWaAccounts() ler uma vez. Fica direto no
- * banco, sem passar pelo getSetting tipado.
- */
-async function lerConfigLegadaWa(chave: string): Promise<string | null> {
-  const [row] = await db
-    .select({ value: settings.value })
-    .from(settings)
-    .where(eq(settings.key, chave))
-    .limit(1);
-  return row?.value ?? null;
-}
 
 export type SettingKey = (typeof SETTING_KEYS)[number];
 
@@ -175,40 +159,60 @@ export async function getResendConfig(): Promise<ResendConfig | null> {
 export interface WaAccount {
   id: string;
   label: string;
-  phoneNumberId: string;
-  wabaId: string | null;
-  accessToken: string;
+  instanceName: string | null;
+  instanceToken: string | null;
   displayPhone: string | null;
+  connectionState: string | null;
+}
+
+const COLUNAS_WA = {
+  id: waAccounts.id,
+  label: waAccounts.label,
+  instanceName: waAccounts.instanceName,
+  instanceToken: waAccounts.instanceToken,
+  displayPhone: waAccounts.displayPhone,
+  connectionState: waAccounts.connectionState,
+};
+
+/** Contas de WhatsApp (instâncias da Evolution) cadastradas. */
+export async function listWaAccounts(): Promise<WaAccount[]> {
+  await garantirColunasWaAccounts();
+  return db.select(COLUNAS_WA).from(waAccounts).orderBy(asc(waAccounts.createdAt));
+}
+
+/** Servidor da Evolution configurado (URL + API key global), ou null. */
+export async function getEvolutionServer(): Promise<EvolutionServer | null> {
+  const [url, apiKey] = await Promise.all([
+    getEffectiveSetting("evolution_url", "EVOLUTION_URL"),
+    getEffectiveSetting("evolution_api_key", "EVOLUTION_API_KEY"),
+  ]);
+  if (!url || !apiKey) return null;
+  return { baseUrl: normalizarBaseUrl(url), apiKey };
 }
 
 /**
- * Lista as contas de WhatsApp cadastradas. Se a tabela estiver vazia mas
- * existir a configuracao antiga (de quando so um numero era suportado),
- * migra ela pra primeira conta nesta mesma leitura — nao precisa de um
- * passo de migracao separado, e roda so uma vez (a proxima leitura ja acha
- * a tabela com linhas).
+ * Servidor + instância prontos pra enviar por uma conta. A apikey da própria
+ * instância tem preferência (escopo menor); sem ela, a global.
  */
-export async function listWaAccounts(): Promise<WaAccount[]> {
-  const linhas = await db.select().from(waAccounts).orderBy(asc(waAccounts.createdAt));
-  if (linhas.length > 0) return linhas;
-
-  const [phoneNumberId, wabaId, accessToken] = await Promise.all([
-    lerConfigLegadaWa("wa_phone_number_id").then((v) => v ?? (process.env.WA_PHONE_NUMBER_ID?.trim() || null)),
-    lerConfigLegadaWa("wa_waba_id"),
-    lerConfigLegadaWa("wa_access_token").then((v) => v ?? (process.env.WA_ACCESS_TOKEN?.trim() || null)),
-  ]);
-  if (!phoneNumberId || !accessToken) return [];
-
-  const [migrada] = await db
-    .insert(waAccounts)
-    .values({ label: "Principal", phoneNumberId, wabaId, accessToken })
-    .onConflictDoNothing({ target: waAccounts.phoneNumberId })
-    .returning();
-  return migrada ? [migrada] : await db.select().from(waAccounts).orderBy(asc(waAccounts.createdAt));
+export async function getEnvioWa(
+  conta: WaAccount,
+): Promise<{ server: EvolutionServer; instance: string } | { error: string }> {
+  if (!conta.instanceName)
+    return {
+      error: `A conta "${conta.label}" ainda não tem instância da Evolution. Edite em Configurações → WhatsApp.`,
+    };
+  const server = await getEvolutionServer();
+  if (!server)
+    return { error: "Evolution API não configurada (URL e API key em Configurações → WhatsApp)." };
+  return {
+    server: conta.instanceToken ? { ...server, apiKey: conta.instanceToken } : server,
+    instance: conta.instanceName,
+  };
 }
 
 export async function getWaAccount(id: string): Promise<WaAccount | null> {
-  const [row] = await db.select().from(waAccounts).where(eq(waAccounts.id, id)).limit(1);
+  await garantirColunasWaAccounts();
+  const [row] = await db.select(COLUNAS_WA).from(waAccounts).where(eq(waAccounts.id, id)).limit(1);
   return row ?? null;
 }
 
@@ -243,9 +247,8 @@ const DEFAULT_WA_TEMPLATE_BODY: Record<"BR" | "PT", string> = {
   PT: "Olá! Sou da Kreativ.ae, estúdio especializado na criação de sites profissionais. Reparei que há espaço para melhorar a forma como a {{empresa}} aparece online. Topa ver algumas ideias rápidas, sem qualquer compromisso?",
 };
 
+/** Primeira mensagem para um contato frio, por idioma. {{empresa}} vira o nome do lead. */
 export interface AutomationWaTemplate {
-  name: string;
-  language: string;
   bodyTemplate: string;
 }
 
@@ -260,25 +263,11 @@ export interface AutomationSettings {
 
 /** Config editavel em Configuracoes -> Automacao, com os mesmos padroes de sempre quando nada foi mudado. */
 export async function getAutomationSettings(): Promise<AutomationSettings> {
-  const [
-    style,
-    includeAbout,
-    pauseMs,
-    brName,
-    brLang,
-    brBody,
-    ptName,
-    ptLang,
-    ptBody,
-  ] = await Promise.all([
+  const [style, includeAbout, pauseMs, brBody, ptBody] = await Promise.all([
     getSetting("automation_style"),
     getSetting("automation_include_about"),
     getSetting("automation_wa_pause_ms"),
-    getSetting("automation_wa_template_br_name"),
-    getSetting("automation_wa_template_br_lang"),
     getSetting("automation_wa_template_br_body"),
-    getSetting("automation_wa_template_pt_name"),
-    getSetting("automation_wa_template_pt_lang"),
     getSetting("automation_wa_template_pt_body"),
   ]);
 
@@ -292,56 +281,48 @@ export async function getAutomationSettings(): Promise<AutomationSettings> {
     waPauseMs: Number.isFinite(pauseParsed) && pauseParsed >= 0 ? pauseParsed : 15_000,
     templates: {
       BR: {
-        name: brName || "modelo_br",
-        language: brLang || "pt_BR",
         bodyTemplate: brBody || DEFAULT_WA_TEMPLATE_BODY.BR,
       },
       PT: {
-        name: ptName || "modelo_pt",
-        language: ptLang || "pt_PT",
         bodyTemplate: ptBody || DEFAULT_WA_TEMPLATE_BODY.PT,
       },
     },
   };
 }
 
-export async function getWaAccountByPhoneNumberId(
-  phoneNumberId: string,
-): Promise<WaAccount | null> {
+export async function getWaAccountByInstance(instanceName: string): Promise<WaAccount | null> {
+  await garantirColunasWaAccounts();
   const [row] = await db
-    .select()
+    .select(COLUNAS_WA)
     .from(waAccounts)
-    .where(eq(waAccounts.phoneNumberId, phoneNumberId))
+    .where(eq(waAccounts.instanceName, instanceName))
     .limit(1);
   return row ?? null;
 }
 
-export async function createWaAccount(input: {
+export interface WaAccountInput {
   label: string;
-  phoneNumberId: string;
-  wabaId: string | null;
-  accessToken: string;
+  instanceName: string;
+  instanceToken: string | null;
   displayPhone: string | null;
-}): Promise<WaAccount> {
-  const [row] = await db.insert(waAccounts).values(input).returning();
+}
+
+export async function createWaAccount(input: WaAccountInput): Promise<WaAccount> {
+  await garantirColunasWaAccounts();
+  const [row] = await db.insert(waAccounts).values(input).returning(COLUNAS_WA);
   return row;
 }
 
 export async function updateWaAccount(
   id: string,
-  patch: Partial<{
-    label: string;
-    phoneNumberId: string;
-    wabaId: string | null;
-    accessToken: string;
-    displayPhone: string | null;
-  }>,
+  patch: Partial<WaAccountInput & { connectionState: string | null }>,
 ): Promise<WaAccount | null> {
+  await garantirColunasWaAccounts();
   const [row] = await db
     .update(waAccounts)
     .set({ ...patch, updatedAt: new Date() })
     .where(eq(waAccounts.id, id))
-    .returning();
+    .returning(COLUNAS_WA);
   return row ?? null;
 }
 
