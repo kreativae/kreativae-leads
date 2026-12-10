@@ -4,6 +4,7 @@ import { use, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { upload } from "@vercel/blob/client";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -21,6 +22,7 @@ import {
   Trash2,
   Upload,
   X,
+  ChevronDown,
 } from "lucide-react";
 import {
   CAMPOS,
@@ -69,6 +71,7 @@ const inputCls =
   "w-full rounded-xl border border-white/[0.09] bg-ink px-3 py-2.5 text-[13.5px] text-zinc-100 outline-none transition-colors placeholder:text-zinc-600 focus:border-volt/50 disabled:opacity-60";
 const labelCls = "block text-[11.5px] font-semibold uppercase tracking-[0.14em] text-zinc-500";
 const GRUPOS = ["Partes", "Objeto", "Prazos", "Valores", "Assinatura"] as const;
+const ETAPAS = ["Rascunho", "Enviado", "Aceite", "gov.br"] as const;
 
 function quando(d: string | null) {
   return d
@@ -189,6 +192,27 @@ export default function ContratoPage({ params }: { params: Promise<{ id: string 
     [k, corpo, vars],
   );
   const pendencias = useMemo(() => (editavel ? listarProblemas(vars, corpo) : []), [editavel, vars, corpo]);
+  const progresso = useMemo(() => {
+    const total = CAMPOS.length;
+    const feitos = CAMPOS.filter((f) => (vars[f.key] ?? "").trim()).length;
+    return { total, feitos };
+  }, [vars]);
+  const etapaAtual = !k ? 0 : k.status === "signed" ? 3 : k.status === "accepted" ? 2 : k.status === "sent" ? 1 : 0;
+
+  // Abre por padrão os grupos com campo vazio (ou o primeiro, se tudo pronto).
+  const [gruposEscolhidos, setGruposEscolhidos] = useState<Set<string> | null>(null);
+  const gruposAbertos = useMemo(() => {
+    if (gruposEscolhidos) return gruposEscolhidos;
+    const comFalta = GRUPOS.filter((g) => CAMPOS.some((f) => f.grupo === g && !(vars[f.key] ?? "").trim()));
+    return new Set<string>(comFalta.length ? comFalta : [GRUPOS[0]]);
+  }, [gruposEscolhidos, vars]);
+  function alternarGrupo(g: string) {
+    const novo = new Set(gruposAbertos);
+    if (novo.has(g)) novo.delete(g);
+    else novo.add(g);
+    setGruposEscolhidos(novo);
+  }
+
   const publicUrl = k && typeof window !== "undefined" ? `${window.location.origin}/c/${k.publicToken}` : "";
 
   function setVar(key: string, v: string) {
@@ -397,8 +421,8 @@ export default function ContratoPage({ params }: { params: Promise<{ id: string 
         ))}
       </div>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[400px_1fr]">
-        <div className={`space-y-4 ${aba === "previa" ? "hidden lg:block" : ""}`}>
+      <div className="grid items-start gap-4 lg:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)_280px]">
+        <div className={`space-y-3 lg:col-start-1 lg:row-start-1 ${aba === "previa" ? "hidden lg:block" : ""}`}>
           {pendencias.length > 0 && (
             <section className="rounded-2xl border border-amber-400/25 bg-amber-400/[0.05] p-4 text-[12.5px] text-amber-200">
               <p className="mb-1.5 flex items-center gap-1.5 font-semibold">
@@ -421,29 +445,82 @@ export default function ContratoPage({ params }: { params: Promise<{ id: string 
             </section>
           )}
 
-          {GRUPOS.map((g) => (
-            <section key={g} className="rounded-2xl border border-white/[0.07] bg-panel p-5">
-              <p className="mb-3 font-display text-[15px] font-bold text-white">{g}</p>
-              <div className="grid grid-cols-2 gap-3">
-                {CAMPOS.filter((f) => f.grupo === g).map((f) => (
-                  <Campo
-                    key={f.key}
-                    campo={f}
-                    valor={vars[f.key] ?? ""}
-                    onChange={(v) => setVar(f.key, v)}
-                    disabled={!editavel}
-                  />
-                ))}
+          <section className="overflow-hidden rounded-2xl border border-white/[0.07] bg-panel">
+            <div className="p-5">
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-zinc-500">Campos do contrato</p>
+              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
+                <motion.div
+                  className="h-full rounded-full bg-volt"
+                  initial={false}
+                  animate={{ width: `${Math.round((progresso.feitos / Math.max(1, progresso.total)) * 100)}%` }}
+                  transition={{ type: "spring", stiffness: 160, damping: 26 }}
+                />
               </div>
-              {g === "Valores" && vars.valor_total && (
-                <p className="mt-3 text-[12px] text-zinc-500">
-                  Etapas: {["pct_assinatura", "pct_layout", "pct_entrega"].map((p) => `${vars[p] || 0}%`).join(" + ")} ={" "}
-                  {["pct_assinatura", "pct_layout", "pct_entrega"].reduce((s, p) => s + (Number(vars[p]) || 0), 0)}% de{" "}
-                  {formatarMoeda(Number(vars.valor_total), k.currency)}
-                </p>
-              )}
-            </section>
-          ))}
+              <p className="mt-2 text-[12px] text-zinc-500">
+                {progresso.feitos} de {progresso.total} preenchidos
+                {progresso.feitos < progresso.total ? "" : " · tudo pronto"}
+              </p>
+            </div>
+            {GRUPOS.map((g) => {
+              const campos = CAMPOS.filter((f) => f.grupo === g);
+              const faltam = campos.filter((f) => !(vars[f.key] ?? "").trim()).length;
+              const aberto = gruposAbertos.has(g);
+              return (
+                <div key={g} className="border-t border-white/[0.06]">
+                  <button
+                    type="button"
+                    onClick={() => alternarGrupo(g)}
+                    aria-expanded={aberto}
+                    className="flex w-full items-center gap-2.5 px-5 py-3.5 text-left hover:bg-white/[0.02]"
+                  >
+                    {faltam === 0 ? (
+                      <span className="flex h-[18px] w-[18px] items-center justify-center rounded-full bg-emerald-400/15 text-emerald-300">
+                        <Check className="h-3 w-3" strokeWidth={3} />
+                      </span>
+                    ) : (
+                      <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-amber-300/15 px-1 font-mono text-[10px] text-amber-300">
+                        {faltam}
+                      </span>
+                    )}
+                    <span className="flex-1 font-display text-[14px] font-semibold text-white">{g}</span>
+                    <ChevronDown
+                      className={`h-4 w-4 text-zinc-500 transition-transform duration-300 ${aberto ? "rotate-180" : ""}`}
+                    />
+                  </button>
+                  <AnimatePresence initial={false}>
+                    {aberto && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: "auto", opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                        className="overflow-hidden"
+                      >
+                        <div className="grid grid-cols-2 gap-3 px-5 pb-5">
+                          {campos.map((f) => (
+                            <Campo
+                              key={f.key}
+                              campo={f}
+                              valor={vars[f.key] ?? ""}
+                              onChange={(v) => setVar(f.key, v)}
+                              disabled={!editavel}
+                            />
+                          ))}
+                        </div>
+                        {g === "Valores" && vars.valor_total && (
+                          <p className="-mt-2 px-5 pb-5 text-[12px] text-zinc-500">
+                            Etapas: {["pct_assinatura", "pct_layout", "pct_entrega"].map((p) => `${vars[p] || 0}%`).join(" + ")} ={" "}
+                            {["pct_assinatura", "pct_layout", "pct_entrega"].reduce((s, p) => s + (Number(vars[p]) || 0), 0)}% de{" "}
+                            {formatarMoeda(Number(vars.valor_total), k.currency)}
+                          </p>
+                        )}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              );
+            })}
+          </section>
 
           {editavel && (
             <section className="rounded-2xl border border-white/[0.07] bg-panel p-5">
@@ -480,9 +557,36 @@ export default function ContratoPage({ params }: { params: Promise<{ id: string 
             </section>
           )}
 
+        </div>
+
+        <div className={`space-y-3 lg:col-start-1 lg:row-start-2 xl:col-start-3 xl:row-start-1 ${aba === "previa" ? "hidden lg:block" : ""}`}>
+          <section className="rounded-2xl border border-white/[0.07] bg-panel p-5">
+            <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-zinc-500">Assinatura</p>
+            <div className="mt-3.5 grid grid-cols-4 gap-1.5">
+              {ETAPAS.map((e, i) => (
+                <div key={e} className="h-1 overflow-hidden rounded-full bg-white/[0.08]">
+                  <motion.div
+                    className="h-full rounded-full bg-volt"
+                    initial={false}
+                    animate={{ width: i <= etapaAtual ? "100%" : "0%" }}
+                    transition={{ duration: 0.5, delay: i * 0.08, ease: [0.22, 1, 0.36, 1] }}
+                  />
+                </div>
+              ))}
+            </div>
+            <div className="mt-2 grid grid-cols-4 gap-1.5 text-[11px]">
+              {ETAPAS.map((e, i) => (
+                <span key={e} className={i === etapaAtual ? "font-semibold text-volt" : i < etapaAtual ? "text-zinc-300" : "text-zinc-500"}>
+                  {e}
+                </span>
+              ))}
+            </div>
+            {k.status === "cancelled" && <p className="mt-3 text-[12px] text-red-300">Contrato cancelado.</p>}
+          </section>
+
           {k.status !== "cancelled" && k.status !== "signed" && k.status !== "accepted" && (
             <section className="space-y-2 rounded-2xl border border-white/[0.07] bg-panel p-5">
-              <p className="mb-1 font-display text-[15px] font-bold text-white">Enviar para aceite</p>
+              <p className="mb-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-zinc-500">Enviar para aceite</p>
               <button
                 type="button"
                 onClick={() => enviar("whatsapp")}
@@ -540,7 +644,7 @@ export default function ContratoPage({ params }: { params: Promise<{ id: string 
           )}
 
           <section className="rounded-2xl border border-white/[0.07] bg-panel p-5 text-[12.5px]">
-            <p className="mb-2 font-display text-[15px] font-bold text-white">Andamento</p>
+            <p className="mb-3 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-zinc-500">Trilha de auditoria</p>
             <ul className="space-y-1.5 text-zinc-400">
               <li>Criado {quando(k.createdAt)}</li>
               {k.sentAt && <li>Enviado {quando(k.sentAt)}</li>}
@@ -671,8 +775,8 @@ export default function ContratoPage({ params }: { params: Promise<{ id: string 
           </section>
         </div>
 
-        <div className={`lg:sticky lg:top-4 ${aba === "campos" ? "hidden lg:block" : ""}`}>
-          <div className="rounded-2xl bg-[#e9ebe4] p-2 sm:p-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
+        <div className={`lg:sticky lg:top-[76px] lg:col-start-2 lg:row-span-2 lg:row-start-1 ${aba === "campos" ? "hidden lg:block" : ""}`}>
+          <div className="rounded-2xl bg-[#e9ebe4] p-2 sm:p-4 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
             <ContractDocument numero={k.number} texto={texto} vars={k.acceptedText ? k.variables : vars} aceite={aceite} />
           </div>
         </div>

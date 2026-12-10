@@ -2,6 +2,7 @@
 
 import { Suspense, use, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { motion } from "framer-motion";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowDown,
@@ -825,22 +826,59 @@ function Editor({ id }: { id: string }) {
 
           {meta && (
             <section className="rounded-2xl border border-white/[0.07] bg-panel p-5 text-[12.5px]">
-              <p className="mb-2 font-display text-[15px] font-bold text-white">Andamento</p>
-              <ul className="space-y-1.5 text-zinc-400">
-                <li>Criado {quando(meta.createdAt)}</li>
-                {meta.sentAt && <li>Enviado {quando(meta.sentAt)}</li>}
-                <li className={meta.viewedAt ? "text-zinc-200" : ""}>
-                  {meta.viewedAt ? `Cliente abriu ${quando(meta.viewedAt)}` : "Cliente ainda não abriu"}
-                </li>
-                {meta.decidedAt && (
-                  <li className={meta.status === "approved" ? "text-volt" : "text-red-300"}>
-                    {STATUS_UI[meta.status]?.label} {quando(meta.decidedAt)}
-                  </li>
-                )}
+              <div className="mb-4 flex items-center justify-between gap-2">
+                <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-zinc-500">Andamento</p>
                 {meta.status === "sent" && vencido(f.validUntil || null) && (
-                  <li className="text-amber-300">Validade vencida</li>
+                  <span className="rounded-full bg-amber-300/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-300">
+                    Validade vencida
+                  </span>
                 )}
-              </ul>
+              </div>
+              <ol className="relative space-y-4">
+                {[
+                  { t: "Rascunho", d: `criado ${quando(meta.createdAt) ?? ""}`, feito: true },
+                  { t: "Enviado", d: meta.sentAt ? quando(meta.sentAt) : "ainda não", feito: !!meta.sentAt },
+                  { t: "Visto pelo cliente", d: meta.viewedAt ? quando(meta.viewedAt) : "ainda não abriu", feito: !!meta.viewedAt },
+                  {
+                    t: meta.status === "rejected" ? "Recusado" : "Aprovado",
+                    d: meta.decidedAt ? quando(meta.decidedAt) : "aguardando",
+                    feito: !!meta.decidedAt,
+                    ruim: meta.status === "rejected",
+                  },
+                ].map((e, i, arr) => {
+                  const atual = e.feito && !(arr[i + 1]?.feito ?? false);
+                  return (
+                    <motion.li
+                      key={e.t}
+                      initial={{ opacity: 0, x: -6 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ delay: i * 0.06, duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+                      className="relative flex gap-3"
+                    >
+                      {i < arr.length - 1 && (
+                        <span
+                          aria-hidden
+                          className={`absolute left-[5px] top-[16px] h-[calc(100%+4px)] w-px ${arr[i + 1].feito ? "bg-volt/60" : "bg-white/10"}`}
+                        />
+                      )}
+                      <span
+                        aria-hidden
+                        className={`relative mt-[3px] h-3 w-3 shrink-0 rounded-full border-2 ${
+                          "ruim" in e && e.ruim && e.feito
+                            ? "border-red-400 bg-red-400"
+                            : e.feito
+                              ? "border-volt bg-volt"
+                              : "border-zinc-600 bg-transparent"
+                        } ${atual ? "shadow-[0_0_0_4px_color-mix(in_oklab,var(--color-volt)_18%,transparent)]" : ""}`}
+                      />
+                      <div>
+                        <p className={`text-[13px] font-semibold ${e.feito ? "text-white" : "text-zinc-500"}`}>{e.t}</p>
+                        <p className="text-[12px] text-zinc-500">{e.d}</p>
+                      </div>
+                    </motion.li>
+                  );
+                })}
+              </ol>
               <div className="mt-4 flex flex-wrap gap-2">
                 {meta.status === "draft" && (
                   <button type="button" onClick={() => mudarStatus("sent")} disabled={!!ocupado} className="rounded-full border border-white/[0.09] px-3 py-1.5 text-[12px] text-zinc-300 hover:text-white">

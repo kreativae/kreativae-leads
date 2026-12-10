@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { AnimatePresence } from "framer-motion";
 import { Briefcase, Loader2, MapPin, MessageCircle, Plus, Search, Users, X } from "lucide-react";
@@ -52,6 +52,19 @@ function ClientesConteudo() {
     });
     if (aberto === "novo") setAberto(c.id);
   }
+
+  // Telas largas: ficha fixa ao lado da lista, já aberta no primeiro cliente.
+  const largo = useSyncExternalStore(
+    (avisar) => {
+      const mq = window.matchMedia("(min-width: 1280px)");
+      mq.addEventListener("change", avisar);
+      return () => mq.removeEventListener("change", avisar);
+    },
+    () => window.matchMedia("(min-width: 1280px)").matches,
+    () => false,
+  );
+  const selecionado = aberto ?? (largo && lista && lista.length > 0 ? lista[0].id : null);
+  const lado = largo && selecionado !== null && !!lista && lista.length > 0;
 
   const total = lista?.length ?? 0;
   const porCidade = useMemo(() => new Set((lista ?? []).map((c) => c.city).filter(Boolean)).size, [lista]);
@@ -138,13 +151,19 @@ function ClientesConteudo() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <div className={lado ? "grid grid-cols-[minmax(0,1fr)_460px] items-start gap-3" : ""}>
+        <div className={`grid grid-cols-1 gap-3 md:grid-cols-2 ${lado ? "2xl:grid-cols-2 xl:grid-cols-1" : "xl:grid-cols-3"}`}>
           {lista.map((c) => (
             <button
               key={c.id}
               type="button"
               onClick={() => setAberto(c.id)}
-              className="group rounded-2xl border border-white/[0.07] bg-panel p-4 text-left transition-colors hover:border-volt/30"
+              aria-current={lado && selecionado === c.id ? "true" : undefined}
+              className={`group card-hover rounded-2xl border bg-panel p-4 text-left hover:border-volt/30 ${
+                lado && selecionado === c.id
+                  ? "border-volt/40 shadow-[inset_2px_0_0_var(--color-volt)]"
+                  : "border-white/[0.07]"
+              }`}
             >
               <div className="flex items-start gap-3">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-volt/25 bg-volt/[0.07] font-display font-bold text-volt">
@@ -190,10 +209,26 @@ function ClientesConteudo() {
             </button>
           ))}
         </div>
+        {lado && (
+          <AnimatePresence mode="wait">
+            <ClientDrawer
+              key={selecionado}
+              inline
+              clientId={selecionado === "novo" ? null : selecionado}
+              onClose={fechar}
+              onSaved={aplicar}
+              onDeleted={(id) => {
+                setLista((l) => (l ? l.filter((x) => x.id !== id) : l));
+                fechar();
+              }}
+            />
+          </AnimatePresence>
+        )}
+        </div>
       )}
 
       <AnimatePresence>
-        {aberto !== null && (
+        {!lado && aberto !== null && (
           <ClientDrawer
             key={aberto}
             clientId={aberto === "novo" ? null : aberto}

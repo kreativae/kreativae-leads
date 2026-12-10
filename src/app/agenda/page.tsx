@@ -168,6 +168,7 @@ function AgendaConteudo() {
           <Loader2 className="h-5 w-5 animate-spin text-volt" />
         </div>
       ) : modo === "semana" ? (
+        <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_300px]">
         <div className="overflow-hidden rounded-2xl border border-white/[0.07] bg-panel">
           <div className="grid grid-cols-[52px_repeat(7,minmax(0,1fr))] border-b border-white/[0.07]">
             <div />
@@ -175,7 +176,7 @@ function AgendaConteudo() {
               const hoje = mesmoDia(d, agora);
               return (
                 <div key={i} className="border-l border-white/[0.05] px-2 py-2.5 text-center">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">{DIAS[i]}</p>
+                  <p className={`text-[10.5px] font-semibold uppercase tracking-[0.14em] ${hoje ? "text-volt" : "text-zinc-500"}`}>{DIAS[i]}</p>
                   <p className={`mx-auto mt-0.5 flex h-8 w-8 items-center justify-center rounded-full font-display text-[16px] font-bold ${hoje ? "bg-volt text-onvolt" : "text-zinc-200"}`}>
                     {d.getDate()}
                   </p>
@@ -201,14 +202,14 @@ function AgendaConteudo() {
                   <div
                     key={i}
                     onClick={(e) => e.target === e.currentTarget && novoEm(dia, e)}
-                    className={`relative cursor-cell border-l border-white/[0.05] ${hoje ? "bg-volt/[0.025]" : ""}`}
+                    className={`relative cursor-cell border-l border-white/[0.05] ${hoje ? "bg-volt/[0.03]" : i > 4 ? "bg-white/[0.012]" : ""}`}
                     style={{
                       backgroundImage: `repeating-linear-gradient(to bottom, rgb(255 255 255 / 0.05) 0 1px, transparent 1px ${HORA_PX}px)`,
                     }}
                   >
                     {hoje && (
-                      <div className="pointer-events-none absolute inset-x-0 z-10 h-px bg-rose-400" style={{ top: ((agora.getHours() * 60 + agora.getMinutes()) / 60) * HORA_PX }}>
-                        <span className="absolute -left-1 -top-1 h-2 w-2 rounded-full bg-rose-400" />
+                      <div className="pointer-events-none absolute inset-x-0 z-10 h-[2px] bg-volt" style={{ top: ((agora.getHours() * 60 + agora.getMinutes()) / 60) * HORA_PX }}>
+                        <span className="absolute -left-1 -top-[3px] h-2 w-2 rounded-full bg-volt" />
                       </div>
                     )}
                     {blocos.map((a) => {
@@ -223,7 +224,7 @@ function AgendaConteudo() {
                           type="button"
                           onClick={() => setAberto({ tipo: "existente", a })}
                           title={`${hhmm(ini)}–${hhmm(fim)} · ${a.title}`}
-                          className={`absolute overflow-hidden rounded-lg border-l-[3px] px-1.5 py-1 text-left text-[11.5px] leading-tight transition-[filter] hover:brightness-125 ${corDe(a.kind)} ${a.status === "done" ? "opacity-55" : ""}`}
+                          className={`absolute overflow-hidden rounded-[9px] border-l-[3px] px-2 py-1.5 text-left text-[11.5px] leading-tight transition-[filter,transform] hover:-translate-y-px hover:brightness-125 ${corDe(a.kind)} ${a.status === "done" ? "opacity-55" : ""}`}
                           style={{
                             top: top + 1,
                             height: altura,
@@ -247,6 +248,8 @@ function AgendaConteudo() {
             </div>
           </div>
         </div>
+        <PainelLateral itens={visiveis} agora={agora} abrir={(a) => setAberto({ tipo: "existente", a })} />
+        </div>
       ) : (
         <Lista itens={visiveis} inicio={semana} agora={agora} abrir={(a) => setAberto({ tipo: "existente", a })} />
       )}
@@ -263,6 +266,80 @@ function AgendaConteudo() {
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+function ItemAgenda({ a, agora, abrir }: { a: Appointment; agora: Date; abrir: (a: Appointment) => void }) {
+  const ini = new Date(a.startsAt);
+  const fim = new Date(a.endsAt);
+  return (
+    <button
+      type="button"
+      onClick={() => abrir(a)}
+      className="card-hover flex w-full gap-3 rounded-xl bg-raised p-3 text-left hover:bg-white/[0.06]"
+    >
+      <span className={`w-[3px] shrink-0 rounded-full border-l-[3px] ${corDe(a.kind)}`} aria-hidden />
+      <span className="min-w-0 flex-1">
+        <span className="block font-mono text-[11.5px] text-zinc-500">
+          {mesmoDia(ini, agora) ? "" : `${ini.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit" })} · `}
+          {hhmm(ini)} – {hhmm(fim)}
+        </span>
+        <span className="mt-0.5 block truncate text-[13.5px] font-semibold text-white">{a.title}</span>
+        <span className="block truncate text-[12px] text-zinc-500">
+          {[a.clientName ?? a.leadName, rotuloKind(a.kind)].filter(Boolean).join(" · ")}
+        </span>
+      </span>
+    </button>
+  );
+}
+/** Coluna da direita
+ (telas largas): o que tem hoje e os próximos compromissos. */
+function PainelLateral({
+  itens,
+  agora,
+  abrir,
+}: {
+  itens: Appointment[];
+  agora: Date;
+  abrir: (a: Appointment) => void;
+}) {
+  const ordenados = [...itens]
+    .filter((a) => a.status !== "cancelled")
+    .sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime());
+  const deHoje = ordenados.filter((a) => mesmoDia(new Date(a.startsAt), agora));
+  const proximos = ordenados.filter((a) => new Date(a.startsAt) > agora && !mesmoDia(new Date(a.startsAt), agora)).slice(0, 4);
+  const dia = agora.toLocaleDateString("pt-BR", { weekday: "long" });
+
+  return (
+    <aside className="hidden space-y-3 xl:block">
+      <section className="rounded-2xl border border-white/[0.07] bg-panel p-5">
+        <div className="flex items-center justify-between">
+          <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-zinc-500">Hoje · {dia}</p>
+          <span className="font-mono text-[11.5px] text-zinc-500">
+            {deHoje.length} {deHoje.length === 1 ? "evento" : "eventos"}
+          </span>
+        </div>
+        <div className="mt-3.5 space-y-2">
+          {deHoje.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-white/[0.08] px-3 py-6 text-center text-[12.5px] text-zinc-500">
+              Dia livre.
+            </p>
+          ) : (
+            deHoje.map((a) => <ItemAgenda key={a.id} a={a} agora={agora} abrir={abrir} />)
+          )}
+        </div>
+      </section>
+      {proximos.length > 0 && (
+        <section className="rounded-2xl border border-white/[0.07] bg-panel p-5">
+          <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-zinc-500">Próximos</p>
+          <div className="mt-3.5 space-y-2">
+            {proximos.map((a) => (
+              <ItemAgenda key={a.id} a={a} agora={agora} abrir={abrir} />
+            ))}
+          </div>
+        </section>
+      )}
+    </aside>
   );
 }
 
