@@ -251,4 +251,11 @@ body:has(.doc-publico).noise::after {
   .doc-evitar-quebra {
     break-inside: avoid;
   }
+  .doc-evitar-quebra-depois {
+    break-after: avoid;
+  }
+  /* Contrato: corpo em 11pt como no documento original. */
+  .doc-contrato {
+    font-size: 11pt !important;
+  }
 }

@@ -195,3 +195,60 @@ export function garantirTabelaAgenda(): Promise<void> {
   });
   return prontoAgenda;
 }
+
+/** Tabelas de contratos (migração 0015_contratos) — mesmo esquema de cima. */
+let prontoContratos: Promise<void> | null = null;
+
+export function garantirTabelasContratos(): Promise<void> {
+  prontoContratos ??= (async () => {
+    await garantirTabelasOrcamentos();
+    await db.execute(sql`
+      create table if not exists "contract_templates" (
+        "id" uuid primary key default gen_random_uuid() not null,
+        "name" text not null,
+        "body" text not null,
+        "created_at" timestamp with time zone default now() not null,
+        "updated_at" timestamp with time zone default now() not null
+      )
+    `);
+    await db.execute(sql`
+      create table if not exists "contracts" (
+        "id" uuid primary key default gen_random_uuid() not null,
+        "number" integer not null,
+        "client_id" uuid not null references "clients"("id") on delete restrict,
+        "quote_id" uuid references "quotes"("id") on delete set null,
+        "template_id" uuid references "contract_templates"("id") on delete set null,
+        "title" text not null,
+        "status" text default 'draft' not null,
+        "currency" text default 'BRL' not null,
+        "body" text not null,
+        "variables" jsonb default '{}'::jsonb not null,
+        "public_token" text not null,
+        "sent_at" timestamp with time zone,
+        "viewed_at" timestamp with time zone,
+        "accepted_at" timestamp with time zone,
+        "accepted_name" text,
+        "accepted_document" text,
+        "accepted_ip" text,
+        "accepted_user_agent" text,
+        "accepted_text" text,
+        "accepted_hash" text,
+        "signed_at" timestamp with time zone,
+        "signed_file_url" text,
+        "signed_note" text,
+        "created_by" uuid references "users"("id") on delete set null,
+        "created_at" timestamp with time zone default now() not null,
+        "updated_at" timestamp with time zone default now() not null
+      )
+    `);
+    await db.execute(sql`create unique index if not exists "contracts_number_key" on "contracts" ("number")`);
+    await db.execute(
+      sql`create unique index if not exists "contracts_public_token_key" on "contracts" ("public_token")`,
+    );
+    await db.execute(sql`create index if not exists "contracts_client_id_idx" on "contracts" ("client_id")`);
+  })().catch((err) => {
+    prontoContratos = null;
+    throw err;
+  });
+  return prontoContratos;
+}

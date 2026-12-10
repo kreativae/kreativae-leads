@@ -11,7 +11,8 @@ export type LogSource =
   | "automation"
   | "clients"
   | "quotes"
-  | "agenda";
+  | "agenda"
+  | "contracts";
 
 const RETENCAO_PADRAO_DIAS = 90;
 

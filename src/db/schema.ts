@@ -515,3 +515,59 @@ export const appointments = pgTable(
   },
   (t) => [index("appointments_starts_at_idx").on(t.startsAt)],
 );
+
+/**
+ * Modelos de contrato (texto com {{campos}}; ver src/lib/contract-template.ts
+ * para a marcação). O padrão nasce do texto em código na primeira vez.
+ */
+export const contractTemplates = pgTable("contract_templates", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  body: text("body").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Contrato de um cliente. Guarda a própria cópia do texto do modelo (mudar
+ * o modelo depois não mexe em contratos já criados) e os valores dos campos.
+ * No aceite pelo link fica gravado o texto exato que foi aceito + hash.
+ */
+export const contracts = pgTable(
+  "contracts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    number: integer("number").notNull(), // CTR-0001
+    clientId: uuid("client_id")
+      .notNull()
+      .references(() => clients.id, { onDelete: "restrict" }),
+    quoteId: uuid("quote_id").references(() => quotes.id, { onDelete: "set null" }),
+    templateId: uuid("template_id").references(() => contractTemplates.id, { onDelete: "set null" }),
+    title: text("title").notNull(),
+    status: text("status").notNull().default("draft"), // draft | sent | accepted | signed | cancelled
+    currency: text("currency").notNull().default("BRL"),
+    body: text("body").notNull(),
+    variables: jsonb("variables").$type<Record<string, string>>().notNull().default({}),
+    publicToken: text("public_token").notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    viewedAt: timestamp("viewed_at", { withTimezone: true }),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    acceptedName: text("accepted_name"),
+    acceptedDocument: text("accepted_document"), // CPF de quem aceitou
+    acceptedIp: text("accepted_ip"),
+    acceptedUserAgent: text("accepted_user_agent"),
+    acceptedText: text("accepted_text"), // texto preenchido no momento do aceite
+    acceptedHash: text("accepted_hash"), // sha256 do texto puro aceito
+    signedAt: timestamp("signed_at", { withTimezone: true }),
+    signedFileUrl: text("signed_file_url"), // PDF assinado no gov.br
+    signedNote: text("signed_note"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("contracts_number_key").on(t.number),
+    uniqueIndex("contracts_public_token_key").on(t.publicToken),
+    index("contracts_client_id_idx").on(t.clientId),
+  ],
+);

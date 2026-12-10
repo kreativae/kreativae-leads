@@ -8,3 +8,7 @@ export function origemPublica(req: Request): string {
 export function linkPublicoOrcamento(req: Request, token: string): string {
   return `${origemPublica(req)}/p/${token}`;
 }
+
+export function linkPublicoContrato(req: Request, token: string): string {
+  return `${origemPublica(req)}/c/${token}`;
+}
