@@ -112,20 +112,24 @@ export const settings = pgTable("settings", {
 });
 
 /**
- * Um numero de WhatsApp da empresa (Phone Number ID + token proprios). O
- * App Secret e o Verify Token continuam globais em "settings": sao do
- * WEBHOOK (um so, de um app da Meta), nao de um numero especifico — dois
- * numeros do mesmo app compartilham a mesma assinatura de webhook.
+ * Um numero de WhatsApp da empresa = uma instancia na Evolution API. A URL do
+ * servidor e a API key global ficam em "settings" (evolution_url /
+ * evolution_api_key); aqui so o que e de cada numero.
  */
 export const waAccounts = pgTable(
   "wa_accounts",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     label: text("label").notNull(), // "Brasil", "Portugal" — soh para a UI
-    phoneNumberId: text("phone_number_id").notNull(),
-    wabaId: text("waba_id"),
-    accessToken: text("access_token").notNull(),
+    // Nome da instancia na Evolution. Nulo so em conta antiga (da epoca da
+    // Meta) que ainda nao foi reconfigurada.
+    instanceName: text("instance_name"),
+    // apikey propria da instancia (o "hash" que a Evolution devolve ao
+    // criar). Opcional: sem ela usa a API key global.
+    instanceToken: text("instance_token"),
     displayPhone: text("display_phone"), // "+55 11 3042-0065" — cosmetico
+    // Ultimo estado avisado pelo webhook (open | connecting | close).
+    connectionState: text("connection_state"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -133,7 +137,7 @@ export const waAccounts = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (t) => [uniqueIndex("wa_accounts_phone_number_id_key").on(t.phoneNumberId)],
+  (t) => [uniqueIndex("wa_accounts_instance_name_key").on(t.instanceName)],
 );
 
 export const conversations = pgTable(
@@ -188,8 +192,8 @@ export const messages = pgTable(
     mediaUrl: text("media_url"),
     mimeType: text("mime_type"),
     fileName: text("file_name"),
-    // Quando a Meta avisou que chegou no aparelho do cliente / que ele leu
-    // (status "delivered" / "read" do webhook) — os dois tiques do WhatsApp.
+    // Quando o WhatsApp avisou que chegou no aparelho do cliente / que ele
+    // leu (status "delivered" / "read" do webhook) — os dois tiques.
     deliveredAt: timestamp("delivered_at", { withTimezone: true }),
     readAt: timestamp("read_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
