@@ -82,6 +82,16 @@ export async function DELETE(_req: Request, ctx: Ctx) {
       { ok: false, error: "Este cliente tem orçamentos. Exclua-os ou marque o cliente como inativo." },
       { status: 409 },
     );
+  const temContrato = await db
+    .execute<{ n: number }>(
+      sql`select 1 as n from information_schema.tables where table_name = 'contracts' and exists (select 1 from "contracts" where "client_id" = ${id})`,
+    )
+    .catch(() => ({ rows: [] }));
+  if (temContrato.rows.length)
+    return NextResponse.json(
+      { ok: false, error: "Este cliente tem contratos. Marque o cliente como inativo em vez de excluir." },
+      { status: 409 },
+    );
   const [removido] = await db.delete(clients).where(eq(clients.id, id)).returning({ id: clients.id });
   if (!removido) return NextResponse.json({ ok: false, error: "Cliente não encontrado." }, { status: 404 });
   return NextResponse.json({ ok: true });

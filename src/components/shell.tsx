@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, Reorder } from "framer-motion";
 import {
   Briefcase,
+  FileSignature,
   FileText,
   CalendarDays,
   Crosshair,
@@ -28,7 +29,7 @@ import { LogoKreativ } from "./logo";
 
 const AUTH_PATHS = ["/login", "/registrar"];
 /** Páginas abertas por quem está de fora (cliente vendo orçamento): sem menu nem chamadas internas. */
-const PUBLIC_PAGE_PREFIXES = ["/p/"];
+const PUBLIC_PAGE_PREFIXES = ["/p/", "/c/"];
 function paginaPublica(pathname: string): boolean {
   return PUBLIC_PAGE_PREFIXES.some((p) => pathname.startsWith(p));
 }
@@ -110,6 +111,7 @@ const NAV = [
   { href: "/crm", label: "CRM", icon: SquareKanban },
   { href: "/clientes", label: "Clientes", icon: Briefcase },
   { href: "/orcamentos", label: "Orçamentos", icon: FileText },
+  { href: "/contratos", label: "Contratos", icon: FileSignature },
   { href: "/agenda", label: "Agenda", icon: CalendarDays },
   { href: "/conversas", label: "Conversas", icon: MessageSquare },
   { href: "/pesquisas", label: "Pesquisas", icon: History },

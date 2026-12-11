@@ -20,6 +20,7 @@ import {
   Trash2,
   User,
   X,
+  FileSignature,
   FileText,
   CalendarPlus,
 } from "lucide-react";
@@ -701,6 +702,25 @@ export function ClientDrawer({
                     className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.09] px-3.5 py-2 text-[12px] font-semibold text-zinc-300 hover:text-white"
                   >
                     Ver orçamentos
+                  </Link>
+                </div>
+              </section>
+
+              <section className="space-y-2">
+                <SectionTitle>Contratos</SectionTitle>
+                <div className="flex flex-wrap gap-2">
+                  <Link
+                    href={`/contratos?novo=1&cliente=${cliente.id}`}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.09] px-3.5 py-2 text-[12px] font-semibold text-zinc-300 hover:text-white"
+                  >
+                    <FileSignature className="h-3.5 w-3.5" />
+                    Novo contrato
+                  </Link>
+                  <Link
+                    href={`/contratos?cliente=${cliente.id}`}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.09] px-3.5 py-2 text-[12px] font-semibold text-zinc-300 hover:text-white"
+                  >
+                    Ver contratos
                   </Link>
                 </div>
               </section>
