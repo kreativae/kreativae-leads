@@ -438,11 +438,7 @@ export default function ConversasPage() {
   return (
     <div className="space-y-5">
       <div>
-        <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-zinc-400">
-          <MessageSquare className="h-3.5 w-3.5" />
-          Omnichannel
-        </div>
-        <h1 className="font-display text-3xl font-bold tracking-tight text-white md:text-4xl">
+        <h1 className="font-display text-[30px] font-semibold leading-[1.05] tracking-[-0.035em] text-white md:text-[34px]">
           Conversas
         </h1>
         <p className="mt-2 text-[14.5px] text-zinc-400">
@@ -450,7 +446,7 @@ export default function ConversasPage() {
         </p>
       </div>
 
-      <div className="grid h-[calc(100vh-17rem)] min-h-[460px] grid-cols-1 overflow-hidden rounded-2xl border border-white/[0.06] bg-white/[0.02] lg:grid-cols-[340px_1fr]">
+      <div className="grid h-[calc(100vh-17rem)] min-h-[460px] grid-cols-1 overflow-hidden rounded-2xl border border-white/[0.06] bg-panel lg:grid-cols-[340px_1fr] min-[1400px]:grid-cols-[320px_minmax(0,1fr)_290px]">
         {/* Conversation list — altura travada, so a lista de conversas rola */}
         <div
           className={`flex h-full flex-col overflow-hidden border-b border-white/[0.06] lg:border-b-0 lg:border-r ${
@@ -962,6 +958,102 @@ export default function ConversasPage() {
             </>
           )}
         </div>
+
+        {/* Contexto (telas largas): quem é, em que etapa está e atalhos. */}
+        <aside className="hidden h-full flex-col overflow-y-auto border-l border-white/[0.06] p-5 min-[1400px]:flex">
+          <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-zinc-500">Contexto</p>
+          <AnimatePresence mode="wait">
+            {!active ? (
+              <motion.p
+                key="vazio"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="mt-4 text-[12.5px] text-zinc-500"
+              >
+                Escolha uma conversa.
+              </motion.p>
+            ) : (
+              <motion.div
+                key={active.id}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                className="mt-4"
+              >
+                <p className="font-display text-[18px] font-semibold leading-tight text-white">
+                  {lead?.companyName ?? active.contactName ?? displayPhone(active.contactPhone)}
+                </p>
+                <p className="mt-0.5 text-[12.5px] text-zinc-500">
+                  {lead?.ownerName ?? active.leadSegment ?? (lead ? "" : "Contato sem lead vinculado")}
+                </p>
+                <dl className="mt-4 divide-y divide-white/[0.05] text-[12.5px]">
+                  <div className="flex justify-between gap-3 py-2.5">
+                    <dt className="text-zinc-500">WhatsApp</dt>
+                    <dd className="font-mono text-[12px] text-zinc-200">{displayPhone(active.contactPhone)}</dd>
+                  </div>
+                  {lead && (
+                    <div className="flex justify-between gap-3 py-2.5">
+                      <dt className="text-zinc-500">Etapa</dt>
+                      <dd>
+                        <span className="rounded-full bg-sky-400/10 px-2.5 py-0.5 text-[11.5px] font-medium text-sky-300">
+                          {nomeStatusLead(lead.status)}
+                        </span>
+                      </dd>
+                    </div>
+                  )}
+                  {lead && (lead.city || lead.state) && (
+                    <div className="flex justify-between gap-3 py-2.5">
+                      <dt className="text-zinc-500">Cidade</dt>
+                      <dd className="text-right text-zinc-200">{[lead.city, lead.state].filter(Boolean).join(" - ")}</dd>
+                    </div>
+                  )}
+                  {lead?.rating != null && (
+                    <div className="flex justify-between gap-3 py-2.5">
+                      <dt className="text-zinc-500">Google</dt>
+                      <dd className="flex items-center gap-1 text-zinc-200">
+                        <Star className="h-3 w-3 text-amber-300" />
+                        {lead.rating.toFixed(1)}
+                        {lead.reviewsCount ? <span className="text-zinc-500">({lead.reviewsCount})</span> : null}
+                      </dd>
+                    </div>
+                  )}
+                  {lead?.website && (
+                    <div className="flex justify-between gap-3 py-2.5">
+                      <dt className="text-zinc-500">Site</dt>
+                      <dd className="min-w-0 truncate">
+                        <a href={lead.website} target="_blank" rel="noreferrer" className="text-volt hover:underline">
+                          {lead.website.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+                        </a>
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+                {lead?.notes && (
+                  <p className="mt-3 rounded-xl bg-raised p-3 text-[12.5px] leading-relaxed text-zinc-300">{lead.notes}</p>
+                )}
+                <div className="mt-4 space-y-2">
+                  {active.leadId && (
+                    <button
+                      type="button"
+                      onClick={() => active.leadId && setOpenLeadId(active.leadId)}
+                      className="flex w-full items-center justify-center gap-2 rounded-full border border-white/10 py-2.5 text-[12.5px] font-semibold text-zinc-200 hover:border-white/20"
+                    >
+                      <Info className="h-3.5 w-3.5" /> Abrir ficha do lead
+                    </button>
+                  )}
+                  <Link
+                    href={`/agenda?novo=1${active.leadId ? `&lead=${active.leadId}&leadNome=${encodeURIComponent(active.leadCompany ?? "")}` : ""}`}
+                    className="flex w-full items-center justify-center gap-2 rounded-full border border-white/10 py-2.5 text-[12.5px] font-semibold text-zinc-200 hover:border-white/20"
+                  >
+                    <Clock5 className="h-3.5 w-3.5" /> Agendar conversa
+                  </Link>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </aside>
       </div>
 
       <p className="flex items-center gap-2 text-[12px] text-zinc-600">

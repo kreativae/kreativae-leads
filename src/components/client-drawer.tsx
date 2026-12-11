@@ -159,11 +159,14 @@ export function ClientDrawer({
   onClose,
   onSaved,
   onDeleted,
+  inline = false,
 }: {
   clientId: string | null;
   onClose: () => void;
   onSaved: (c: Client) => void;
   onDeleted: (id: string) => void;
+  /** Ficha ao lado da lista (telas largas), em vez de painel por cima. */
+  inline?: boolean;
 }) {
   const novo = clientId === null;
   const [cliente, setCliente] = useState<Client | null>(null);
@@ -312,19 +315,25 @@ export function ClientDrawer({
 
   return (
     <>
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        onClick={onClose}
-        className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm"
-      />
+      {!inline && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={onClose}
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm"
+        />
+      )}
       <motion.aside
-        initial={{ x: "100%" }}
-        animate={{ x: 0 }}
-        exit={{ x: "100%" }}
-        transition={{ type: "spring", stiffness: 380, damping: 38 }}
-        className="fixed inset-y-0 right-0 z-50 flex w-full max-w-lg flex-col border-l border-white/[0.08] bg-panel shadow-2xl"
+        initial={inline ? { opacity: 0, x: 16 } : { x: "100%" }}
+        animate={inline ? { opacity: 1, x: 0 } : { x: 0 }}
+        exit={inline ? { opacity: 0, x: 16 } : { x: "100%" }}
+        transition={inline ? { duration: 0.32, ease: [0.22, 1, 0.36, 1] } : { type: "spring", stiffness: 380, damping: 38 }}
+        className={
+          inline
+            ? "sticky top-[76px] flex max-h-[calc(100vh-6rem)] w-full flex-col overflow-hidden rounded-2xl border border-white/[0.07] bg-panel"
+            : "fixed inset-y-0 right-0 z-50 flex w-full max-w-lg flex-col border-l border-white/[0.08] bg-panel shadow-2xl"
+        }
       >
         <div className="border-b border-white/[0.07] p-5 md:p-6">
           <div className="flex items-start gap-4">

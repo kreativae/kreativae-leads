@@ -141,7 +141,7 @@ function DeployInfoCard() {
   if (!info) return null;
 
   return (
-    <section className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4 md:p-5">
+    <section className="rounded-2xl border border-white/[0.06] bg-panel p-4 md:p-5">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[12px] text-zinc-400">
         <span className="font-semibold text-zinc-200">Deploy atual</span>
         {info.shortSha && (
@@ -247,7 +247,7 @@ function VercelStatusCard() {
   }
 
   return (
-    <section className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-5 md:p-6">
+    <section className="rounded-2xl border border-white/[0.06] bg-panel p-5 md:p-6">
       <div className="mb-4 flex items-center justify-between">
         <h2 className="font-display text-[15px] font-bold text-white">Vercel</h2>
         <button
@@ -367,7 +367,7 @@ function DbInfoCard() {
   }, [load]);
 
   return (
-    <section className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-5 md:p-6">
+    <section className="rounded-2xl border border-white/[0.06] bg-panel p-5 md:p-6">
       <div className="mb-4 flex items-center justify-between">
         <h2 className="font-display text-[15px] font-bold text-white">Banco de dados (Neon)</h2>
         <button
@@ -676,11 +676,7 @@ export default function LogsSecretosPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-volt/25 bg-volt/[0.06] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-volt">
-            <Bug className="h-3.5 w-3.5" />
-            Painel de debug
-          </div>
-          <h1 className="font-display text-3xl font-bold tracking-tight text-white md:text-4xl">
+          <h1 className="font-display text-[30px] font-semibold leading-[1.05] tracking-[-0.035em] text-white md:text-[34px]">
             Logs &amp; segredos
           </h1>
           <p className="mt-2 max-w-2xl text-[14.5px] text-zinc-400">
@@ -701,7 +697,7 @@ export default function LogsSecretosPage() {
       </div>
 
       {panelEnabled === false ? (
-        <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] py-24 text-center">
+        <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-white/[0.06] bg-panel py-24 text-center">
           <Bug className="h-8 w-8 text-zinc-700" />
           <div>
             <p className="text-[14px] font-semibold text-zinc-300">Recurso desativado</p>
@@ -714,7 +710,7 @@ export default function LogsSecretosPage() {
         easterEggEnabled ? (
           <LogsLockGate onUnlock={() => setUnlocked(true)} />
         ) : (
-          <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] py-24 text-center">
+          <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-white/[0.06] bg-panel py-24 text-center">
             <Lock className="h-8 w-8 text-zinc-600" />
             <div>
               <p className="text-[14px] font-semibold text-zinc-200">Acesso restrito</p>
@@ -732,7 +728,7 @@ export default function LogsSecretosPage() {
 
           <DbInfoCard />
 
-          <section className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-5 md:p-6">
+          <section className="rounded-2xl border border-white/[0.06] bg-panel p-5 md:p-6">
             <h2 className="mb-4 font-display text-[15px] font-bold text-white">Segredos</h2>
             <div className="space-y-2.5">
               {Object.entries(SECRET_LABEL).map(([key, label]) => (
@@ -750,7 +746,7 @@ export default function LogsSecretosPage() {
             </div>
           </section>
 
-          <section className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-5 md:p-6">
+          <section className="rounded-2xl border border-white/[0.06] bg-panel p-5 md:p-6">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <h2 className="font-display text-[15px] font-bold text-white">
                 Histórico de execuções
@@ -870,7 +866,7 @@ export default function LogsSecretosPage() {
           </section>
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <section className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-5 md:p-6">
+          <section className="rounded-2xl border border-white/[0.06] bg-panel p-5 md:p-6">
             <div className="mb-4 flex items-center gap-2">
               <MonitorSmartphone className="h-4 w-4 text-volt" />
               <h2 className="font-display text-[15px] font-bold text-white">Sessões ativas</h2>
@@ -920,7 +916,7 @@ export default function LogsSecretosPage() {
             )}
           </section>
 
-          <section className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-5 md:p-6">
+          <section className="rounded-2xl border border-white/[0.06] bg-panel p-5 md:p-6">
             <div className="mb-4 flex items-center gap-2">
               <Activity className="h-4 w-4 text-volt" />
               <h2 className="font-display text-[15px] font-bold text-white">Atividade da conta</h2>

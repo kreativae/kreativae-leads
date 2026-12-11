@@ -182,7 +182,7 @@ export function LogsLockGate({ onUnlock }: { onUnlock: () => void }) {
   const { onClick, stage, erro } = useSecretSequence(onUnlock);
 
   return (
-    <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-white/[0.06] bg-white/[0.02] py-24 text-center">
+    <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-white/[0.06] bg-panel py-24 text-center">
       <Lock className="h-8 w-8 text-zinc-600" />
       <div>
         <p className="text-[14px] font-semibold text-zinc-200">Acesso restrito</p>

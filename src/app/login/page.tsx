@@ -139,7 +139,7 @@ function LoginForm() {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-6 backdrop-blur md:p-8">
+      <div className="rounded-2xl border border-white/[0.08] bg-panel p-6 backdrop-blur md:p-8">
         <AnimatePresence mode="wait">
           {!challengeId ? (
             <motion.form

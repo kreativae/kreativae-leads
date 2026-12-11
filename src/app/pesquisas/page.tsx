@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import {
   Globe,
-  History,
   MessageCircle,
   Search,
   Sparkles,
@@ -119,11 +118,7 @@ export default function SearchesPage() {
   return (
     <div className="space-y-6">
       <div>
-        <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-zinc-400">
-          <History className="h-3.5 w-3.5" />
-          Histórico
-        </div>
-        <h1 className="font-display text-3xl font-bold tracking-tight text-white md:text-4xl">
+        <h1 className="font-display text-[30px] font-semibold leading-[1.05] tracking-[-0.035em] text-white md:text-[34px]">
           Últimas pesquisas
         </h1>
         <p className="mt-2 text-[14.5px] text-zinc-400">
@@ -163,7 +158,7 @@ export default function SearchesPage() {
           </Link>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-white/[0.06] bg-white/[0.02]">
+        <div className="overflow-hidden rounded-2xl border border-white/[0.06] bg-panel">
           <ul className="divide-y divide-white/[0.05]">
             {rows.map((s) => (
               <li key={s.id} className="p-4 md:px-6">

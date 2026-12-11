@@ -17,7 +17,6 @@ import {
   Phone,
   Play,
   Plus,
-  Terminal,
   Trash2,
   Wand2,
   X,
@@ -331,11 +330,7 @@ export default function ComandosPage() {
   return (
     <div className="space-y-6">
       <div>
-        <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-zinc-400">
-          <Terminal className="h-3.5 w-3.5" />
-          Comandos
-        </div>
-        <h1 className="font-display text-3xl font-bold tracking-tight text-white md:text-4xl">
+        <h1 className="font-display text-[30px] font-semibold leading-[1.05] tracking-[-0.035em] text-white md:text-[34px]">
           Comandos de busca
         </h1>
         <p className="mt-2 text-[14.5px] text-zinc-400">
@@ -345,7 +340,7 @@ export default function ComandosPage() {
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_440px]">
         {/* Filtros */}
-        <section className="space-y-5 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-5 md:p-6">
+        <section className="space-y-5 rounded-2xl border border-white/[0.06] bg-panel p-5 md:p-6">
           <Campo
             label="Nicho"
             dica="Escolha um segmento pronto ou digite. Vários termos viram OR — qualquer um serve."
@@ -527,7 +522,7 @@ export default function ComandosPage() {
             evita um card passar por cima dos outros. Se ela for mais alta que a
             tela, rola por dentro. */}
         <div className="space-y-5 xl:sticky xl:top-6 xl:max-h-[calc(100vh-3rem)] xl:self-start xl:overflow-y-auto xl:overscroll-contain xl:pr-1 [scrollbar-width:thin]">
-          <section className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-5 md:p-6">
+          <section className="rounded-2xl border border-white/[0.06] bg-panel p-5 md:p-6">
             <div className="mb-3 flex items-center justify-between">
               <p className="text-[10.5px] font-semibold uppercase tracking-wide text-zinc-500">
                 Comando gerado
@@ -661,7 +656,7 @@ export default function ComandosPage() {
             {erroModelo && <p className="mt-2 text-[12px] text-rose-300">{erroModelo}</p>}
           </section>
 
-          <section className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-5 md:p-6">
+          <section className="rounded-2xl border border-white/[0.06] bg-panel p-5 md:p-6">
             <p className="mb-3 text-[10.5px] font-semibold uppercase tracking-wide text-zinc-500">
               Modelos salvos
             </p>
@@ -718,7 +713,7 @@ export default function ComandosPage() {
             )}
           </section>
 
-          <section className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-5 md:p-6">
+          <section className="rounded-2xl border border-white/[0.06] bg-panel p-5 md:p-6">
             <div className="mb-3 flex items-center justify-between">
               <p className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-zinc-500">
                 <History className="h-3.5 w-3.5" /> Histórico de buscas
@@ -910,7 +905,7 @@ function ResultadosBusca({
   return (
     <section
       ref={secaoRef}
-      className="scroll-mt-20 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-5 md:p-6"
+      className="scroll-mt-20 rounded-2xl border border-white/[0.06] bg-panel p-5 md:p-6"
     >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -1278,7 +1273,7 @@ function CorretorDeComando() {
   const [copiado, setCopiado] = useState(false);
 
   return (
-    <section className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-5 md:p-6">
+    <section className="rounded-2xl border border-white/[0.06] bg-panel p-5 md:p-6">
       <p className="text-[10.5px] font-semibold uppercase tracking-wide text-zinc-500">
         Corrigir um comando pronto
       </p>

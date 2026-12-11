@@ -18,7 +18,6 @@ import {
   ShieldCheck,
   Smartphone,
   Trash2,
-  UserRound,
 } from "lucide-react";
 import { PasswordMeter } from "@/app/registrar/page";
 import { timeAgo } from "@/lib/format";
@@ -259,11 +258,7 @@ function ContaInner() {
   return (
     <div className="space-y-6">
       <div>
-        <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-zinc-400">
-          <UserRound className="h-3.5 w-3.5" />
-          Conta e segurança
-        </div>
-        <h1 className="font-display text-3xl font-bold tracking-tight text-white md:text-4xl">
+        <h1 className="font-display text-[30px] font-semibold leading-[1.05] tracking-[-0.035em] text-white md:text-[34px]">
           {me.name}
         </h1>
         <p className="mt-1.5 text-[14px] text-zinc-400">
@@ -570,7 +565,7 @@ function Card({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-5 md:p-6">
+    <section className="rounded-2xl border border-white/[0.06] bg-panel p-5 md:p-6">
       <div className="mb-4 flex items-center gap-3">
         <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-volt/25 bg-volt/[0.07]">
           <Icon className="h-4 w-4 text-volt" />

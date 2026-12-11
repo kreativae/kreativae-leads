@@ -379,11 +379,7 @@ function LeadsApp() {
     <div className="space-y-6">
       <div className="flex flex-col items-start gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
         <div>
-          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-zinc-400">
-            <Users className="h-3.5 w-3.5" />
-            CRM de prospecção
-          </div>
-          <h1 className="font-display text-3xl font-bold tracking-tight text-white md:text-4xl">
+          <h1 className="font-display text-[30px] font-semibold leading-[1.05] tracking-[-0.035em] text-white md:text-[34px]">
             Leads
           </h1>
           <p className="mt-2 text-[14.5px] text-zinc-400">
@@ -1048,7 +1044,7 @@ function LeadCard({
       <button
         type="button"
         onClick={onOpen}
-        className="w-full rounded-2xl border border-white/[0.06] bg-white/[0.02] p-5 text-left transition-all hover:border-volt/25 hover:bg-white/[0.035]"
+        className="w-full rounded-2xl border border-white/[0.06] bg-panel p-5 text-left transition-all hover:border-volt/25 hover:bg-white/[0.035]"
       >
       <div className="flex items-start gap-3.5">
         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/[0.07] bg-ink font-display text-[15px] font-bold text-volt">
