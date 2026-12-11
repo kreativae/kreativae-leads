@@ -35,6 +35,69 @@ export function garantirColunasMensagens(): Promise<void> {
 }
 
 /**
+ * Cria em produção as tabelas de clientes (migração 0013_clientes) se ela
+ * ainda não tiver rodado lá — quem toca clients/client_contacts chama isto.
+ */
+let prontoClientes: Promise<void> | null = null;
+
+export function garantirTabelasClientes(): Promise<void> {
+  prontoClientes ??= (async () => {
+    const { rows } = await db.execute<{ table_name: string }>(sql`
+      select table_name from information_schema.tables
+      where table_name in ('clients', 'client_contacts')
+    `);
+    if (rows.length === 2) return;
+    await db.execute(sql`
+      create table if not exists "clients" (
+        "id" uuid primary key default gen_random_uuid() not null,
+        "lead_id" uuid references "leads"("id") on delete set null,
+        "name" text not null,
+        "legal_name" text,
+        "doc_type" text,
+        "document" text,
+        "email" text,
+        "billing_email" text,
+        "phone" text,
+        "whatsapp" text,
+        "website" text,
+        "instagram" text,
+        "address" text,
+        "neighborhood" text,
+        "city" text,
+        "state" text,
+        "postcode" text,
+        "country" text default 'BR' not null,
+        "segment" text,
+        "status" text default 'active' not null,
+        "notes" text,
+        "created_at" timestamp with time zone default now() not null,
+        "updated_at" timestamp with time zone default now() not null
+      )
+    `);
+    await db.execute(sql`
+      create unique index if not exists "clients_lead_id_key" on "clients" ("lead_id")
+    `);
+    await db.execute(sql`
+      create table if not exists "client_contacts" (
+        "id" uuid primary key default gen_random_uuid() not null,
+        "client_id" uuid not null references "clients"("id") on delete cascade,
+        "name" text not null,
+        "role" text,
+        "email" text,
+        "phone" text,
+        "whatsapp" text,
+        "is_primary" integer default 0 not null,
+        "created_at" timestamp with time zone default now() not null
+      )
+    `);
+  })().catch((err) => {
+    prontoClientes = null;
+    throw err;
+  });
+  return prontoClientes;
+}
+
+/**
  * Mesmo esquema de cima para "wa_accounts" (migração 0012, troca da Meta
  * pela Evolution): cria as colunas da instância se faltarem e solta o NOT
  * NULL das colunas antigas da Meta, que o código não preenche mais. Não

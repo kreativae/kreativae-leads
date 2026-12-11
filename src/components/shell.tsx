@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, Reorder } from "framer-motion";
 import {
+  Briefcase,
   Crosshair,
   History,
   LogOut,
@@ -100,6 +101,7 @@ const NAV = [
   { href: "/ia", label: "IA", icon: Sparkles },
   { href: "/leads", label: "Leads", icon: Users },
   { href: "/crm", label: "CRM", icon: SquareKanban },
+  { href: "/clientes", label: "Clientes", icon: Briefcase },
   { href: "/conversas", label: "Conversas", icon: MessageSquare },
   { href: "/pesquisas", label: "Pesquisas", icon: History },
 ];

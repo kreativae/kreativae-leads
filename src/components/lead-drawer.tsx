@@ -17,6 +17,7 @@ import {
   ExternalLink,
   Globe,
   Link2,
+  Briefcase,
   Loader2,
   Mail,
   Map,
@@ -233,6 +234,41 @@ export function LeadDrawer({
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${el.scrollHeight}px`;
+  }
+  // Cliente criado a partir deste lead (undefined = ainda consultando).
+  const [clienteId, setClienteId] = useState<string | null | undefined>(undefined);
+  const [virandoCliente, setVirandoCliente] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    fetch(`/api/clients?leadId=${lead.id}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { clients?: { id: string }[] } | null) => {
+        if (vivo) setClienteId(d?.clients?.[0]?.id ?? null);
+      })
+      .catch(() => vivo && setClienteId(null));
+    return () => {
+      vivo = false;
+    };
+  }, [lead.id]);
+
+  async function virarCliente() {
+    setVirandoCliente(true);
+    try {
+      const res = await fetch("/api/clients", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fromLeadId: lead.id }),
+      });
+      const data = (await res.json()) as { ok: boolean; error?: string; client?: { id: string }; clientId?: string };
+      const id = data.client?.id ?? data.clientId;
+      if (id) {
+        setClienteId(id);
+        if (lead.status !== "won") onPatched({ ...lead, status: "won" });
+        window.location.href = `/clientes?cliente=${id}`;
+      } else window.alert(data.error ?? "Não foi possível criar o cliente.");
+    } finally {
+      setVirandoCliente(false);
+    }
   }
   const [igBusy, setIgBusy] = useState(false);
   const [igMsg, setIgMsg] = useState<string | null>(null);
@@ -818,6 +854,27 @@ export function LeadDrawer({
                 {s.label}
               </button>
             ))}
+            {clienteId !== undefined &&
+              (clienteId ? (
+                <a
+                  href={`/clientes?cliente=${clienteId}`}
+                  className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 px-3 py-1.5 text-[11.5px] font-semibold text-emerald-300 transition-colors hover:bg-emerald-400/10"
+                >
+                  <Briefcase className="h-3 w-3" />
+                  Ver cliente
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={virarCliente}
+                  disabled={virandoCliente}
+                  title="Cria o cliente com os dados deste lead e marca como ganho"
+                  className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-volt/40 px-3 py-1.5 text-[11.5px] font-semibold text-volt transition-colors hover:bg-volt/10 disabled:opacity-50"
+                >
+                  {virandoCliente ? <Loader2 className="h-3 w-3 animate-spin" /> : <Briefcase className="h-3 w-3" />}
+                  Virar cliente
+                </button>
+              ))}
           </div>
         </div>
 
