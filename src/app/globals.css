@@ -215,3 +215,40 @@ html.light .leaflet-control-attribution {
   background: rgb(255 255 255 / 0.8) !important;
   color: #52525b !important;
 }
+
+/* ---------- Orçamento (página pública /p/... e PDF) ---------- */
+/* Documento é sempre claro, mesmo com o app no tema escuro (senão a margem
+   da folha no PDF sai preta). */
+:root:has(.doc-publico) {
+  color-scheme: light;
+  background: #e9ebe4;
+}
+body:has(.doc-publico) {
+  background: #e9ebe4;
+}
+body:has(.doc-publico).noise::after {
+  display: none;
+}
+@page {
+  size: A4;
+  margin: 14mm 12mm;
+}
+@media print {
+  :root:has(.doc-publico),
+  body:has(.doc-publico) {
+    background: #fff !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .doc-folha {
+    box-shadow: none !important;
+    border: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: none !important;
+  }
+  .doc-evitar-quebra {
+    break-inside: avoid;
+  }
+}

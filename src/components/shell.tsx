@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, Reorder } from "framer-motion";
 import {
   Briefcase,
+  FileText,
   Crosshair,
   History,
   LogOut,
@@ -25,6 +26,11 @@ import { WorldClock } from "./world-clock";
 import { LogoKreativ } from "./logo";
 
 const AUTH_PATHS = ["/login", "/registrar"];
+/** Páginas abertas por quem está de fora (cliente vendo orçamento): sem menu nem chamadas internas. */
+const PUBLIC_PAGE_PREFIXES = ["/p/"];
+function paginaPublica(pathname: string): boolean {
+  return PUBLIC_PAGE_PREFIXES.some((p) => pathname.startsWith(p));
+}
 
 interface Me {
   id: string;
@@ -37,7 +43,7 @@ interface Me {
 function useMe(pathname: string) {
   const [me, setMe] = useState<Me | null>(null);
   useEffect(() => {
-    if (AUTH_PATHS.some((p) => pathname.startsWith(p))) return;
+    if (AUTH_PATHS.some((p) => pathname.startsWith(p)) || paginaPublica(pathname)) return;
     let alive = true;
     fetch("/api/auth/me")
       .then(async (res) => {
@@ -102,6 +108,7 @@ const NAV = [
   { href: "/leads", label: "Leads", icon: Users },
   { href: "/crm", label: "CRM", icon: SquareKanban },
   { href: "/clientes", label: "Clientes", icon: Briefcase },
+  { href: "/orcamentos", label: "Orçamentos", icon: FileText },
   { href: "/conversas", label: "Conversas", icon: MessageSquare },
   { href: "/pesquisas", label: "Pesquisas", icon: History },
 ];
@@ -138,12 +145,13 @@ function Wordmark() {
   );
 }
 
-function useConversationsState() {
+function useConversationsState(ativo: boolean) {
   const [unread, setUnread] = useState(0);
   // Comeca ligado: se comecasse desligado, "Conversas" piscaria entrando no
   // menu a cada carregamento de pagina.
   const [waEnabled, setWaEnabled] = useState(true);
   useEffect(() => {
+    if (!ativo) return;
     let alive = true;
     async function load() {
       try {
@@ -169,13 +177,14 @@ function useConversationsState() {
       clearInterval(t);
       window.removeEventListener("kreatae:conversations-read", onRead);
     };
-  }, []);
+  }, [ativo]);
   return { unread, waEnabled };
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { unread, waEnabled } = useConversationsState();
+  const publica = paginaPublica(pathname);
+  const { unread, waEnabled } = useConversationsState(!publica);
   // Omnichannel desligado em Configuracoes some do menu.
   const navItems = waEnabled ? NAV : NAV.filter((i) => i.href !== "/conversas");
   const me = useMe(pathname);
@@ -186,8 +195,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   // localStorage — que ficaria diferente em cada navegador.
   const [ordemSalva, setOrdemSalva] = useState<string[] | null>(null);
   useEffect(() => {
+    if (publica) return;
     lerOrdemNavSalva().then(setOrdemSalva);
-  }, []);
+  }, [publica]);
   const navItemsOrdenados = useMemo(
     () => ordenarNav(navItems, ordemSalva),
     [navItems, ordemSalva],
@@ -213,7 +223,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     }, 500);
   }
 
-  if (AUTH_PATHS.some((p) => pathname.startsWith(p))) {
+  if (AUTH_PATHS.some((p) => pathname.startsWith(p)) || publica) {
     return <>{children}</>;
   }
 

@@ -106,6 +106,7 @@ const SOURCE_LABEL: Record<string, string> = {
   wa_send: "WhatsApp (envio)",
   automation: "Automação",
   clients: "Clientes",
+  quotes: "Orçamentos",
 };
 
 const SECRET_LABEL: Record<string, string> = {

@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { SESSION_COOKIE } from "@/lib/auth-constants";
 
-const PUBLIC_PATHS = ["/login", "/registrar"];
-const PUBLIC_API_PREFIXES = ["/api/auth", "/api/webhooks", "/api/health"];
+// /p/<token>: orçamento aberto pelo cliente, sem login.
+const PUBLIC_PATHS = ["/login", "/registrar", "/p/"];
+const PUBLIC_API_PREFIXES = ["/api/auth", "/api/webhooks", "/api/health", "/api/public/"];
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;

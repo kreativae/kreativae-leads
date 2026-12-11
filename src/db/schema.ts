@@ -1,4 +1,5 @@
 import {
+  date,
   doublePrecision,
   integer,
   jsonb,
@@ -428,4 +429,63 @@ export const clientContacts = pgTable("client_contacts", {
   whatsapp: text("whatsapp"),
   isPrimary: integer("is_primary").notNull().default(0), // 1 = contato principal
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Orçamento para um cliente. Valores em centavos (inteiros) pra não ter
+ * erro de arredondamento. O link público (/p/<publicToken>) é como o cliente
+ * vê, baixa em PDF e aprova/recusa — sem login.
+ */
+export const quotes = pgTable(
+  "quotes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    // Sequencial humano (ORC-0001); único, calculado no insert.
+    number: integer("number").notNull(),
+    clientId: uuid("client_id")
+      .notNull()
+      .references(() => clients.id, { onDelete: "restrict" }),
+    title: text("title").notNull(),
+    status: text("status").notNull().default("draft"), // draft | sent | approved | rejected
+    currency: text("currency").notNull().default("BRL"), // BRL | EUR
+    validUntil: date("valid_until"),
+    discountType: text("discount_type").notNull().default("none"), // none | percent | amount
+    // percent: pontos-base (10,5% = 1050); amount: centavos.
+    discountValue: integer("discount_value").notNull().default(0),
+    intro: text("intro"),
+    paymentTerms: text("payment_terms"),
+    deliveryTerms: text("delivery_terms"),
+    notes: text("notes"),
+    // Totais gravados a cada salvamento, pra lista não precisar dos itens.
+    totalOneTimeCents: integer("total_one_time_cents").notNull().default(0),
+    totalMonthlyCents: integer("total_monthly_cents").notNull().default(0),
+    totalYearlyCents: integer("total_yearly_cents").notNull().default(0),
+    publicToken: text("public_token").notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    viewedAt: timestamp("viewed_at", { withTimezone: true }),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    decisionName: text("decision_name"),
+    decisionNote: text("decision_note"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("quotes_number_key").on(t.number),
+    uniqueIndex("quotes_public_token_key").on(t.publicToken),
+  ],
+);
+
+export const quoteItems = pgTable("quote_items", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  quoteId: uuid("quote_id")
+    .notNull()
+    .references(() => quotes.id, { onDelete: "cascade" }),
+  position: integer("position").notNull().default(0),
+  description: text("description").notNull(),
+  details: text("details"),
+  quantity: doublePrecision("quantity").notNull().default(1),
+  unitPriceCents: integer("unit_price_cents").notNull().default(0),
+  // Site é pagamento único; hospedagem/manutenção costumam ser recorrentes.
+  billing: text("billing").notNull().default("one_time"), // one_time | monthly | yearly
 });

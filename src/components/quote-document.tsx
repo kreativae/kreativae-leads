@@ -1,0 +1,267 @@
+import { LogoKreativ } from "@/components/logo";
+import {
+  BILLINGS,
+  calcularTotais,
+  formatarMoeda,
+  numeroOrcamento,
+  totalItem,
+  type Billing,
+  type DiscountType,
+} from "@/lib/quotes";
+import { formatarDocumento } from "@/lib/clients";
+
+/**
+ * O orçamento como o cliente vê — mesma folha na página pública, na
+ * pré-visualização interna e no PDF (impressão do navegador). Cores fixas
+ * (não segue o tema escuro/claro do app): é um documento.
+ */
+export interface QuoteDocData {
+  number: number;
+  title: string;
+  status: string;
+  currency: string;
+  validUntil: string | null;
+  discountType: string;
+  discountValue: number;
+  intro: string | null;
+  paymentTerms: string | null;
+  deliveryTerms: string | null;
+  notes: string | null;
+  createdAt: string | Date;
+  sentAt: string | Date | null;
+  decidedAt: string | Date | null;
+  decisionName: string | null;
+  items: {
+    description: string;
+    details: string | null;
+    quantity: number;
+    unitPriceCents: number;
+    billing: string;
+  }[];
+  client: {
+    name: string;
+    legalName: string | null;
+    document: string | null;
+    docType: string | null;
+    email: string | null;
+    city: string | null;
+    state: string | null;
+    country: string;
+  };
+  contactName: string | null;
+}
+
+function dataBr(d: string | Date | null, country: string): string | null {
+  if (!d) return null;
+  const dt = typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(`${d}T12:00:00`) : new Date(d);
+  return dt.toLocaleDateString(country === "PT" ? "pt-PT" : "pt-BR", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  });
+}
+
+function qtd(n: number): string {
+  return Number.isInteger(n) ? String(n) : n.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+}
+
+function Paragrafos({ texto }: { texto: string }) {
+  return (
+    <div className="space-y-2 whitespace-pre-line text-[13.5px] leading-relaxed text-[#3a3d44]">{texto}</div>
+  );
+}
+
+export function QuoteDocument({ q }: { q: QuoteDocData }) {
+  const pt = q.client.country === "PT";
+  const nomeDoc = pt ? "Proposta" : "Orçamento";
+  const moeda = (c: number) => formatarMoeda(c, q.currency);
+  const t = calcularTotais(
+    q.items.map((i) => ({ ...i, billing: i.billing as Billing })),
+    { type: q.discountType as DiscountType, value: q.discountValue },
+  );
+  const grupos = BILLINGS.map((b) => ({ ...b, itens: q.items.filter((i) => i.billing === b.key) })).filter(
+    (g) => g.itens.length > 0,
+  );
+  const variosGrupos = grupos.length > 1;
+  const local = [q.client.city, q.client.state].filter(Boolean).join(" - ");
+
+  return (
+    <article className="doc-folha mx-auto w-full max-w-[820px] rounded-2xl border border-black/[0.06] bg-white px-6 py-8 text-[#1a1c22] shadow-[0_20px_60px_-30px_rgba(0,0,0,0.35)] sm:px-12 sm:py-12">
+      <header className="flex flex-wrap items-start justify-between gap-6 border-b border-black/[0.08] pb-7">
+        <div className="text-[#101206]">
+          <LogoKreativ className="h-7 w-auto" />
+          <p className="mt-2 text-[12px] text-[#6b707a]">kreativ.ae · sites, marcas e presença digital</p>
+        </div>
+        <div className="sm:text-right">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6b707a]">{nomeDoc}</p>
+          <p className="font-display text-[22px] font-bold tracking-tight">{numeroOrcamento(q.number)}</p>
+          <p className="mt-1 text-[12.5px] text-[#6b707a]">{dataBr(q.sentAt ?? q.createdAt, q.client.country)}</p>
+        </div>
+      </header>
+
+      <section className="grid gap-6 py-7 sm:grid-cols-2">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6b707a]">Para</p>
+          <p className="mt-1.5 text-[15px] font-semibold">{q.client.name}</p>
+          {q.client.legalName && q.client.legalName !== q.client.name && (
+            <p className="text-[13px] text-[#4a4e57]">{q.client.legalName}</p>
+          )}
+          {q.client.document && (
+            <p className="text-[13px] text-[#4a4e57]">
+              {(q.client.docType ?? "").toUpperCase()} {formatarDocumento(q.client.document, q.client.docType)}
+            </p>
+          )}
+          {q.contactName && <p className="text-[13px] text-[#4a4e57]">A/C {q.contactName}</p>}
+          {local && <p className="text-[13px] text-[#4a4e57]">{local}</p>}
+        </div>
+        <div className="sm:text-right">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6b707a]">Validade</p>
+          <p className="mt-1.5 text-[14px]">
+            {q.validUntil ? `Até ${dataBr(q.validUntil, q.client.country)}` : "Sem prazo definido"}
+          </p>
+        </div>
+      </section>
+
+      <h1 className="font-display text-[26px] font-bold leading-tight tracking-tight">{q.title}</h1>
+      {q.intro && (
+        <div className="mt-3">
+          <Paragrafos texto={q.intro} />
+        </div>
+      )}
+
+      <section className="mt-8 space-y-7">
+        {grupos.map((g) => (
+          <div key={g.key}>
+            {variosGrupos && (
+              <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6b707a]">
+                {g.key === "one_time" ? "Projeto" : g.key === "monthly" ? "Mensalidades" : "Anuidades"}
+              </p>
+            )}
+            <table className="w-full border-collapse text-[13.5px]">
+              <thead>
+                <tr className="border-b-2 border-[#101206] text-left text-[11px] uppercase tracking-[0.12em] text-[#6b707a]">
+                  <th className="py-2 pr-3 font-semibold">Item</th>
+                  <th className="hidden w-16 py-2 pr-3 text-right font-semibold sm:table-cell">Qtd</th>
+                  <th className="hidden w-32 py-2 pr-3 text-right font-semibold sm:table-cell">Valor</th>
+                  <th className="w-36 py-2 text-right font-semibold">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {g.itens.map((i, idx) => (
+                  <tr key={idx} className="doc-evitar-quebra border-b border-black/[0.07] align-top">
+                    <td className="py-3 pr-3">
+                      <p className="font-semibold">{i.description}</p>
+                      {i.details && (
+                        <p className="mt-0.5 whitespace-pre-line text-[12.5px] leading-relaxed text-[#5a5f69]">
+                          {i.details}
+                        </p>
+                      )}
+                      <p className="mt-0.5 text-[12px] text-[#6b707a] sm:hidden">
+                        {qtd(i.quantity)} × {moeda(i.unitPriceCents)}
+                      </p>
+                    </td>
+                    <td className="hidden py-3 pr-3 text-right tabular-nums sm:table-cell">{qtd(i.quantity)}</td>
+                    <td className="hidden py-3 pr-3 text-right tabular-nums sm:table-cell">
+                      {moeda(i.unitPriceCents)}
+                    </td>
+                    <td className="py-3 text-right font-semibold tabular-nums">
+                      {moeda(totalItem({ ...i, billing: i.billing as Billing }))}
+                      {g.sufixo && <span className="font-normal text-[#6b707a]">{g.sufixo}</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ))}
+      </section>
+
+      <section className="doc-evitar-quebra mt-6 flex justify-end">
+        <dl className="w-full max-w-[340px] space-y-1.5 text-[13.5px]">
+          {t.discountCents > 0 && (
+            <>
+              <div className="flex justify-between text-[#4a4e57]">
+                <dt>Subtotal</dt>
+                <dd className="tabular-nums">{moeda(t.subtotalOneTimeCents)}</dd>
+              </div>
+              <div className="flex justify-between text-[#4a4e57]">
+                <dt>
+                  Desconto
+                  {q.discountType === "percent" &&
+                    ` (${(q.discountValue / 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%)`}
+                </dt>
+                <dd className="tabular-nums">− {moeda(t.discountCents)}</dd>
+              </div>
+            </>
+          )}
+          {t.subtotalOneTimeCents > 0 && (
+            <div className="flex items-baseline justify-between border-t-2 border-[#101206] pt-2">
+              <dt className="font-semibold">{variosGrupos ? "Total do projeto" : "Total"}</dt>
+              <dd className="font-display text-[22px] font-bold tabular-nums">{moeda(t.totalOneTimeCents)}</dd>
+            </div>
+          )}
+          {t.totalMonthlyCents > 0 && (
+            <div className="flex items-baseline justify-between pt-1">
+              <dt className="font-semibold">Mensal</dt>
+              <dd className="font-display text-[17px] font-bold tabular-nums">
+                {moeda(t.totalMonthlyCents)}
+                <span className="text-[13px] font-normal text-[#6b707a]">/mês</span>
+              </dd>
+            </div>
+          )}
+          {t.totalYearlyCents > 0 && (
+            <div className="flex items-baseline justify-between pt-1">
+              <dt className="font-semibold">Anual</dt>
+              <dd className="font-display text-[17px] font-bold tabular-nums">
+                {moeda(t.totalYearlyCents)}
+                <span className="text-[13px] font-normal text-[#6b707a]">/ano</span>
+              </dd>
+            </div>
+          )}
+        </dl>
+      </section>
+
+      {(q.paymentTerms || q.deliveryTerms || q.notes) && (
+        <section className="mt-10 grid gap-6 border-t border-black/[0.08] pt-7 sm:grid-cols-2">
+          {q.paymentTerms && (
+            <div className="doc-evitar-quebra">
+              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6b707a]">
+                Pagamento
+              </p>
+              <Paragrafos texto={q.paymentTerms} />
+            </div>
+          )}
+          {q.deliveryTerms && (
+            <div className="doc-evitar-quebra">
+              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6b707a]">
+                Prazo e entrega
+              </p>
+              <Paragrafos texto={q.deliveryTerms} />
+            </div>
+          )}
+          {q.notes && (
+            <div className="doc-evitar-quebra sm:col-span-2">
+              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6b707a]">
+                Observações
+              </p>
+              <Paragrafos texto={q.notes} />
+            </div>
+          )}
+        </section>
+      )}
+
+      {(q.status === "approved" || q.status === "rejected") && q.decidedAt && (
+        <p
+          className={`doc-evitar-quebra mt-8 rounded-xl border px-4 py-3 text-[13px] ${
+            q.status === "approved"
+              ? "border-[#7fae1a]/40 bg-[#f4fbe3] text-[#3d5a07]"
+              : "border-[#d24b4b]/30 bg-[#fdf0f0] text-[#8a2a2a]"
+          }`}
+        >
+          {q.status === "approved" ? "Aprovado" : "Recusado"} por <strong>{q.decisionName}</strong> em{" "}
+          {dataBr(q.decidedAt, q.client.country)}.
+        </p>
+      )}
+    </article>
+  );
+}

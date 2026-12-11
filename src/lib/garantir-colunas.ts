@@ -97,6 +97,69 @@ export function garantirTabelasClientes(): Promise<void> {
   return prontoClientes;
 }
 
+/** Tabelas de orçamentos (migração 0014_orcamentos) — mesmo esquema de cima. */
+let prontoOrcamentos: Promise<void> | null = null;
+
+export function garantirTabelasOrcamentos(): Promise<void> {
+  prontoOrcamentos ??= (async () => {
+    await garantirTabelasClientes();
+    const { rows } = await db.execute<{ table_name: string }>(sql`
+      select table_name from information_schema.tables
+      where table_name in ('quotes', 'quote_items')
+    `);
+    if (rows.length === 2) return;
+    await db.execute(sql`
+      create table if not exists "quotes" (
+        "id" uuid primary key default gen_random_uuid() not null,
+        "number" integer not null,
+        "client_id" uuid not null references "clients"("id") on delete restrict,
+        "title" text not null,
+        "status" text default 'draft' not null,
+        "currency" text default 'BRL' not null,
+        "valid_until" date,
+        "discount_type" text default 'none' not null,
+        "discount_value" integer default 0 not null,
+        "intro" text,
+        "payment_terms" text,
+        "delivery_terms" text,
+        "notes" text,
+        "total_one_time_cents" integer default 0 not null,
+        "total_monthly_cents" integer default 0 not null,
+        "total_yearly_cents" integer default 0 not null,
+        "public_token" text not null,
+        "sent_at" timestamp with time zone,
+        "viewed_at" timestamp with time zone,
+        "decided_at" timestamp with time zone,
+        "decision_name" text,
+        "decision_note" text,
+        "created_by" uuid references "users"("id") on delete set null,
+        "created_at" timestamp with time zone default now() not null,
+        "updated_at" timestamp with time zone default now() not null
+      )
+    `);
+    await db.execute(sql`create unique index if not exists "quotes_number_key" on "quotes" ("number")`);
+    await db.execute(
+      sql`create unique index if not exists "quotes_public_token_key" on "quotes" ("public_token")`,
+    );
+    await db.execute(sql`
+      create table if not exists "quote_items" (
+        "id" uuid primary key default gen_random_uuid() not null,
+        "quote_id" uuid not null references "quotes"("id") on delete cascade,
+        "position" integer default 0 not null,
+        "description" text not null,
+        "details" text,
+        "quantity" double precision default 1 not null,
+        "unit_price_cents" integer default 0 not null,
+        "billing" text default 'one_time' not null
+      )
+    `);
+  })().catch((err) => {
+    prontoOrcamentos = null;
+    throw err;
+  });
+  return prontoOrcamentos;
+}
+
 /**
  * Mesmo esquema de cima para "wa_accounts" (migração 0012, troca da Meta
  * pela Evolution): cria as colunas da instância se faltarem e solta o NOT
