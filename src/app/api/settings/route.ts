@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
 const SECRET_KEYS: SettingKey[] = [
   "google_places_key",
   "serper_api_key",
-  "wa_app_secret",
+  "evolution_api_key",
   "ig_access_token",
   "resend_api_key",
   "anthropic_api_key",
@@ -30,6 +30,8 @@ const ENV_HINT: Partial<Record<SettingKey, string>> = {
   google_places_key: "GOOGLE_PLACES_API_KEY",
   serper_api_key: "SERPER_API_KEY",
   wa_verify_token: "WA_VERIFY_TOKEN",
+  evolution_url: "EVOLUTION_URL",
+  evolution_api_key: "EVOLUTION_API_KEY",
   ig_access_token: "IG_ACCESS_TOKEN",
   ig_user_id: "IG_USER_ID",
   resend_api_key: "RESEND_API_KEY",
@@ -52,7 +54,9 @@ export async function GET() {
       ? { set: !!effective, masked: maskSecret(effective), fromEnv: !raw && !!envVal }
       : { value: raw ?? "", fromEnv: !raw && !!envVal };
   }
-  out.wa_configured = (await listWaAccounts()).length > 0;
+  const contasWa = await listWaAccounts();
+  out.wa_configured = contasWa.some((c) => !!c.instanceName);
+  out.wa_connected = contasWa.some((c) => c.connectionState === "open");
   out.ig_configured = !!(await getIgConfig());
   out.resend_configured = !!(await getResendConfig());
   out.places_cost = await lerCustoPlaces();
