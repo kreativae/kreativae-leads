@@ -152,7 +152,7 @@ function ClientesConteudo() {
         </div>
       ) : (
         <div className={lado ? "grid grid-cols-[minmax(0,1fr)_460px] items-start gap-3" : ""}>
-        <div className={`grid grid-cols-1 gap-3 md:grid-cols-2 ${lado ? "2xl:grid-cols-2 xl:grid-cols-1" : "xl:grid-cols-3"}`}>
+        <div className={`grid grid-cols-1 gap-3 md:grid-cols-2 ${lado ? "xl:grid-cols-1 2xl:grid-cols-2 min-[1900px]:grid-cols-3" : "xl:grid-cols-3 min-[1760px]:grid-cols-4"}`}>
           {lista.map((c) => (
             <button
               key={c.id}

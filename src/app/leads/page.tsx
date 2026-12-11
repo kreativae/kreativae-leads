@@ -727,7 +727,7 @@ function LeadsApp() {
               </div>
             </div>
           )}
-          <motion.ul layout className="grid grid-cols-1 gap-3.5 md:grid-cols-2 2xl:grid-cols-3">
+          <motion.ul layout className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 min-[1760px]:grid-cols-4 min-[2160px]:grid-cols-5">
             <AnimatePresence>
               {leads.map((l, i) => (
                 <motion.li

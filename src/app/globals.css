@@ -212,6 +212,72 @@ textarea:focus-visible {
   box-shadow: 0 6px 22px -8px color-mix(in oklab, #d1f64b 70%, transparent);
 }
 
+/* ---------- Botoes: um so desenho em todo o sistema ---------- */
+/* Os botoes das paginas foram escritos a mao (pilulas de borda fina, cada um
+   de um jeito). Aqui todos ganham o mesmo desenho: cantos de 10px, mesma
+   altura e peso, secundarios com fundo de painel e borda visivel, e o
+   desabilitado fica cinza em vez de "apagado". Fica fora das camadas do
+   Tailwind de proposito, para valer sobre as classes utilitarias. So pega
+   botoes com padding lateral (texto); interruptores e icones ficam de fora. */
+:is(button, a):is([class*="px-3"], [class*="px-4"], [class*="px-5"], [class*="px-6"])[class*="rounded-full"] {
+  border-radius: 10px;
+}
+div[class*="rounded-full"]:has(> button[class*="rounded-full"]) {
+  border-radius: 12px;
+}
+:is(button, a):is([class*="px-3"], [class*="px-4"], [class*="px-5"], [class*="px-6"]):is([class*="rounded-full"], [class*="rounded-xl"], [class*="rounded-lg"]) {
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  min-height: 34px;
+}
+/* Secundarios (borda neutra). */
+:is(button, a):is([class*="px-3"], [class*="px-4"], [class*="px-5"], [class*="px-6"])[class*="border-white/"]:not(.bg-volt) {
+  background-color: var(--color-raised);
+  border-color: rgb(255 255 255 / 0.1);
+}
+:is(button, a):is([class*="px-3"], [class*="px-4"], [class*="px-5"], [class*="px-6"])[class*="border-white/"]:not(.bg-volt):not(:disabled):hover {
+  border-color: rgb(255 255 255 / 0.2);
+  background-color: color-mix(in oklab, var(--color-raised) 85%, white);
+}
+html.light :is(button, a):is([class*="px-3"], [class*="px-4"], [class*="px-5"], [class*="px-6"])[class*="border-white/"]:not(.bg-volt) {
+  background-color: #ffffff;
+  border-color: rgb(16 18 6 / 0.13);
+  box-shadow: 0 1px 2px rgb(16 18 6 / 0.06);
+}
+html.light :is(button, a):is([class*="px-3"], [class*="px-4"], [class*="px-5"], [class*="px-6"])[class*="border-white/"]:not(.bg-volt):not(:disabled):hover {
+  border-color: rgb(16 18 6 / 0.24);
+  background-color: #fafaf6;
+}
+/* Principal (volt): sem "crescer" no hover, com relevo leve. */
+:is(button, a).bg-volt:is([class*="px-"], [class*="py-"]) {
+  scale: none;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 1px 2px rgb(0 0 0 / 0.25);
+}
+html.light :is(button, a).bg-volt:is([class*="px-"], [class*="py-"]) {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), inset 0 0 0 1px rgb(16 18 6 / 0.08), 0 1px 2px rgb(16 18 6 / 0.12);
+}
+:is(button, a).bg-volt:is([class*="px-"], [class*="py-"]):not(:disabled):hover {
+  scale: none;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 8px 24px -10px color-mix(in oklab, #d1f64b 80%, transparent);
+}
+/* Desabilitado: cinza legivel, nada de volt desbotado. */
+button:disabled:is(.bg-volt, [class*="border-white/"]) {
+  opacity: 1;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+button.bg-volt:disabled {
+  background-color: #1f1f26;
+  color: #6b6f78;
+}
+html.light button.bg-volt:disabled {
+  background-color: #e6e6df;
+  color: #8b8e95;
+}
+button[class*="border-white/"]:disabled {
+  color: var(--color-zinc-600);
+}
+
 /* Entrada da pagina: o conteudo sobe em cascata, bloco a bloco. */
 @keyframes kr-rise {
   from {
@@ -224,7 +290,7 @@ textarea:focus-visible {
   }
 }
 .page-rise > * > * {
-  animation: kr-rise 520ms var(--ease-out) both;
+  animation: kr-rise 520ms var(--ease-out) backwards;
 }
 .page-rise > * > *:nth-child(1) { animation-delay: 0ms; }
 .page-rise > * > *:nth-child(2) { animation-delay: 50ms; }

@@ -662,13 +662,14 @@ export function AppShell({ children }: { children: ReactNode }) {
             Defina uma nova senha em Conta para continuar usando o sistema.
           </div>
         )}
-        <main className="mx-auto max-w-[1360px] px-4 pb-20 pt-8 md:px-10 md:pt-9">
-          {/* Troca de página: o conteúdo novo entra subindo e ganhando nitidez,
+        <main className="mx-auto w-full max-w-[2200px] px-4 pb-16 pt-6 md:px-6 md:pt-7 xl:px-8">
+          {/* Troca de página: o conteúdo novo entra subindo (sem filter: um filter,
+              mesmo blur(0), prende modais "fixed" dentro desta caixa),
               e os blocos de primeiro nível aparecem em cascata (.page-rise). */}
           <motion.div
             key={pathname}
-            initial={{ opacity: 0, y: 12, filter: "blur(4px)" }}
-            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
             className="page-rise"
           >

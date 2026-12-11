@@ -584,13 +584,15 @@ export default function ConfiguracoesPage() {
       ) : (
         <div className="flex gap-8">
         <IndiceSecoes />
-        <div className="grid min-w-0 flex-1 grid-cols-1 gap-4 2xl:grid-cols-2">
+        {/* Colunas (não grade): cada seção encaixa logo abaixo da anterior, sem o
+            buraco que a grade deixava ao lado da seção mais alta da linha. */}
+        <div className="min-w-0 flex-1 gap-4 min-[1600px]:columns-2 [&>*]:mb-4 [&>*]:break-inside-avoid">
           {/* Aparência */}
           <Section
             icon={Palette}
             title="Aparência"
             desc="Tema da interface para toda a equipe deste navegador."
-            className="2xl:col-span-2"
+            className="min-[1600px]:[column-span:all]"
           >
             <ThemeSelector />
           </Section>
@@ -813,7 +815,7 @@ export default function ConfiguracoesPage() {
             icon={Mail}
             title="E-mail (Resend)"
             desc="Envio de e-mails automatizados — usado por automações e futuras notificações."
-            className="2xl:col-span-2"
+            className="min-[1600px]:[column-span:all]"
           >
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               <div className="space-y-4">
@@ -853,7 +855,7 @@ export default function ConfiguracoesPage() {
             icon={Zap}
             title="Automação"
             desc="Botão “Automatizar” no lead: manda a Abordagem pronta por WhatsApp ou e-mail, direto pelo sistema."
-            className="2xl:col-span-2"
+            className="min-[1600px]:[column-span:all]"
           >
             <Toggle
               on={values.automation_enabled !== "no"}
@@ -942,7 +944,7 @@ export default function ConfiguracoesPage() {
               icon={KeyRound}
               title="Equipe"
               desc="Usuários do sistema. Novos membros têm troca de senha obrigatória."
-              className="2xl:col-span-2"
+              className="min-[1600px]:[column-span:all]"
             >
               <TeamSection isOwner={isOwner} />
             </Section>
@@ -953,7 +955,7 @@ export default function ConfiguracoesPage() {
             icon={KeyRound}
             title="Estado das integrações"
             desc="Diagnóstico rápido do que está ativo."
-            className="2xl:col-span-2"
+            className="min-[1600px]:[column-span:all]"
           >
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
               <StatusChip
@@ -1026,7 +1028,7 @@ export default function ConfiguracoesPage() {
             icon={Receipt}
             title="Custo das APIs"
             desc="Estimativa a partir das chamadas de fato feitas ao Google Places e ao Serper."
-            className="2xl:col-span-2"
+            className="min-[1600px]:[column-span:all]"
           >
             <CustoPlacesBlock
               custo={meta.places_cost}
@@ -1048,7 +1050,7 @@ export default function ConfiguracoesPage() {
               icon={Receipt}
               title="Custo da IA (Claude)"
               desc="Custo real, calculado a partir dos tokens de cada chamada e do preço oficial do modelo usado."
-              className="2xl:col-span-2"
+              className="min-[1600px]:[column-span:all]"
             >
               <CustoAnthropicBlock
                 custo={meta.anthropic_cost}
