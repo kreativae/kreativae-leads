@@ -7,6 +7,7 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  CalendarPlus,
   Check,
   Copy,
   Eye,
@@ -861,6 +862,14 @@ function Editor({ id }: { id: string }) {
                   </button>
                 )}
               </div>
+              {meta.status === "approved" && (
+                <Link
+                  href={`/agenda?novo=1&cliente=${f.clientId}&orcamento=${meta.id}&titulo=${encodeURIComponent(`Kickoff — ${f.title}`)}`}
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-volt px-3.5 py-2 text-[12px] font-bold text-onvolt"
+                >
+                  <CalendarPlus className="h-3.5 w-3.5" /> Agendar kickoff
+                </Link>
+              )}
               <div className="mt-4 flex gap-2 border-t border-white/[0.06] pt-4">
                 <button type="button" onClick={duplicar} disabled={!!ocupado} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full border border-white/[0.09] py-2 text-[12px] font-semibold text-zinc-400 hover:text-white">
                   <Copy className="h-3 w-3" /> Duplicar

@@ -1,6 +1,7 @@
 import {
   date,
   doublePrecision,
+  index,
   integer,
   jsonb,
   pgTable,
@@ -489,3 +490,32 @@ export const quoteItems = pgTable("quote_items", {
   // Site é pagamento único; hospedagem/manutenção costumam ser recorrentes.
   billing: text("billing").notNull().default("one_time"), // one_time | monthly | yearly
 });
+
+/**
+ * Agenda interna: reuniões, ligações, visitas, entregas. Pode estar ligada a
+ * um cliente, a um lead (prospecção) e/ou a um orçamento. Horários em
+ * timestamptz; o fuso de exibição pro contato sai do país do cliente/lead.
+ */
+export const appointments = pgTable(
+  "appointments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    title: text("title").notNull(),
+    kind: text("kind").notNull().default("meeting"), // meeting | call | visit | delivery | task
+    status: text("status").notNull().default("scheduled"), // scheduled | done | cancelled
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    location: text("location"),
+    meetingUrl: text("meeting_url"),
+    notes: text("notes"),
+    clientId: uuid("client_id").references(() => clients.id, { onDelete: "set null" }),
+    leadId: uuid("lead_id").references(() => leads.id, { onDelete: "set null" }),
+    quoteId: uuid("quote_id").references(() => quotes.id, { onDelete: "set null" }),
+    // Quando o contato foi avisado/lembrado pelo WhatsApp.
+    remindedAt: timestamp("reminded_at", { withTimezone: true }),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("appointments_starts_at_idx").on(t.startsAt)],
+);
