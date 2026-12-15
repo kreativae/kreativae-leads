@@ -1,6 +1,6 @@
 "use client";
 
-import { useConfirm } from "@/components/ui/overlay";
+import { useConfirm, useToast } from "@/components/ui/overlay";
 import { Suspense, use, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
@@ -79,6 +79,7 @@ interface Form {
 interface Meta {
   id: string;
   number: number;
+  code: string | null;
   status: string;
   publicUrl: string;
   createdAt: string;
@@ -198,6 +199,7 @@ function Editor({ id }: { id: string }) {
     setMeta({
       id: q.id,
       number: q.number,
+      code: q.code ?? null,
       status: q.status,
       publicUrl: d.publicUrl,
       createdAt: q.createdAt,
@@ -406,6 +408,7 @@ function Editor({ id }: { id: string }) {
 
   const previaData: QuoteDocData = {
     number: meta?.number ?? 0,
+    code: meta?.code ?? null,
     title: f.title || "Sem título",
     status: meta?.status ?? "draft",
     currency: f.currency,
@@ -451,9 +454,14 @@ function Editor({ id }: { id: string }) {
             <ArrowLeft className="h-4 w-4" />
           </Link>
           <div className="min-w-0">
-            <p className="font-mono text-[12px] text-zinc-500">
-              {meta ? numeroOrcamento(meta.number) : "Novo orçamento"}
-            </p>
+            {meta ? (
+              <NumeroEditavel
+                meta={meta}
+                onTrocar={(code) => setMeta((m) => (m ? { ...m, code } : m))}
+              />
+            ) : (
+              <p className="font-mono text-[12px] text-zinc-500">Novo orçamento</p>
+            )}
             <h1 className="truncate font-display text-2xl font-bold tracking-tight text-white">
               {f.title || "Sem título"}
             </h1>
@@ -959,6 +967,104 @@ function Editor({ id }: { id: string }) {
           )}
         </aside>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Kreativ.ae - Digital Agency — Número do orçamento, clicável: digite o seu
+ * (ex.: KR-2026-01), sorteie um 0XXX ou volte ao sequencial ORC-0001.
+ */
+function NumeroEditavel({ meta, onTrocar }: { meta: Meta; onTrocar: (code: string | null) => void }) {
+  const avisar = useToast();
+  const [editando, setEditando] = useState(false);
+  const [valor, setValor] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  async function enviar(body: { code?: string | null; random?: boolean }) {
+    setSalvando(true);
+    setErro(null);
+    const res = await fetch(`/api/quotes/${meta.id}/code`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; quote?: { code: string | null } };
+    setSalvando(false);
+    if (!d.ok || !d.quote) {
+      setErro(d.error ?? "Não foi possível trocar o número.");
+      return;
+    }
+    onTrocar(d.quote.code);
+    setEditando(false);
+    avisar(`Número agora é ${numeroOrcamento(meta.number, d.quote.code)}`);
+  }
+
+  if (!editando)
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          setValor(meta.code ?? "");
+          setErro(null);
+          setEditando(true);
+        }}
+        title="Trocar o número"
+        className="group inline-flex items-center gap-1.5 font-mono text-[12px] text-zinc-500 hover:text-white"
+      >
+        {numeroOrcamento(meta.number, meta.code)}
+        <Pencil className="h-3 w-3 opacity-0 transition-opacity group-hover:opacity-100" />
+      </button>
+    );
+
+  return (
+    <div className="mb-1">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          enviar({ code: valor.trim() || null });
+        }}
+        className="flex flex-wrap items-center gap-1.5"
+      >
+        <span className="font-mono text-[12px] text-zinc-500">#</span>
+        <input
+          autoFocus
+          value={valor}
+          onChange={(e) => setValor(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.stopPropagation();
+              setEditando(false);
+            }
+          }}
+          maxLength={20}
+          placeholder="0472 ou KR-2026-01"
+          aria-label="Número do orçamento"
+          className="h-7 w-[150px] rounded-md border border-white/[0.14] bg-panel px-2 font-mono text-[12px] text-zinc-100 outline-none focus:border-volt/50"
+        />
+        <button type="submit" disabled={salvando} className="h-7 rounded-md bg-volt px-2.5 text-[11.5px] font-bold text-onvolt">
+          Salvar
+        </button>
+        <button
+          type="button"
+          disabled={salvando}
+          onClick={() => enviar({ random: true })}
+          className="h-7 rounded-md border border-white/[0.14] px-2.5 text-[11.5px] font-semibold text-zinc-300 hover:text-white"
+        >
+          Sortear 0XXX
+        </button>
+        <button
+          type="button"
+          onClick={() => setEditando(false)}
+          className="h-7 px-1.5 text-[11.5px] text-zinc-500 hover:text-white"
+        >
+          Cancelar
+        </button>
+      </form>
+      <p className="mt-1 text-[11px] text-zinc-500">
+        {erro ?? `Vazio volta ao sequencial ${numeroOrcamento(meta.number)}.`}
+      </p>
     </div>
   );
 }

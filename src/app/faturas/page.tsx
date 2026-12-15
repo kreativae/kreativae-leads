@@ -21,6 +21,7 @@ interface FaturaRow {
 interface QuoteOpt {
   id: string;
   number: number;
+  code: string | null;
   title: string;
   currency: string;
   totalOneTimeCents: number;
@@ -145,7 +146,7 @@ function NovaFatura({ quoteInicial, onFechar }: { quoteInicial: string; onFechar
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[14px] font-semibold text-white">{q.clientName}</span>
                     <span className="block truncate text-[12px] text-zinc-500">
-                      {numeroOrcamento(q.number)} · {q.title}
+                      {numeroOrcamento(q.number, q.code)} · {q.title}
                     </span>
                   </span>
                   <span className="shrink-0 font-serif text-[20px] text-white">{formatarMoeda(total, q.currency)}</span>

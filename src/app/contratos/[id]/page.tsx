@@ -33,7 +33,7 @@ import {
   type CampoContrato,
   type Variaveis,
 } from "@/lib/contracts";
-import { formatarMoeda, lerValorEmCentavos } from "@/lib/quotes";
+import { formatarMoeda, lerValorEmCentavos, numeroOrcamento } from "@/lib/quotes";
 import { CONTRACT_STATUS_UI } from "@/lib/contracts-ui";
 import { ContractDocument } from "@/components/contract-document";
 
@@ -65,7 +65,7 @@ interface Dados {
   contract: Contrato;
   client: { id: string; name: string; email: string | null; billingEmail: string | null; whatsapp: string | null } | null;
   contact: { name: string; email: string | null; whatsapp: string | null } | null;
-  quote: { id: string; number: number; title: string } | null;
+  quote: { id: string; number: number; code?: string | null; title: string } | null;
 }
 
 const inputCls =
@@ -381,7 +381,7 @@ export default function ContratoPage({ params }: { params: Promise<{ id: string 
               <>
                 {" · "}
                 <Link href={`/orcamentos/${dados.quote.id}`} className="text-zinc-400 underline-offset-2 hover:underline">
-                  ORC-{String(dados.quote.number).padStart(4, "0")}
+                  {numeroOrcamento(dados.quote.number, dados.quote.code)}
                 </Link>
               </>
             )}

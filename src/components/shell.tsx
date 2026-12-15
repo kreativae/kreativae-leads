@@ -223,8 +223,8 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
         lista.push({ key: "l" + x.id, tipo: "Leads", label: x.companyName, sub: [x.segment, x.city].filter(Boolean).join(" · "), href: `/leads?lead=${x.id}`, icon: Users });
       for (const x of ((c as { clients?: { id: string; name: string; city?: string | null }[] }).clients ?? []).slice(0, 4))
         lista.push({ key: "c" + x.id, tipo: "Clientes", label: x.name, sub: x.city ?? undefined, href: `/clientes?cliente=${x.id}`, icon: Briefcase });
-      for (const x of ((o as { quotes?: { id: string; number: number; title: string; clientName: string }[] }).quotes ?? []).slice(0, 4))
-        lista.push({ key: "o" + x.id, tipo: "Propostas", label: `#${String(x.number).padStart(3, "0")} · ${x.title}`, sub: x.clientName, href: `/orcamentos/${x.id}`, icon: FileText });
+      for (const x of ((o as { quotes?: { id: string; number: number; code?: string | null; title: string; clientName: string }[] }).quotes ?? []).slice(0, 4))
+        lista.push({ key: "o" + x.id, tipo: "Propostas", label: `${x.code ? `#${x.code}` : `ORC-${String(x.number).padStart(4, "0")}`} · ${x.title}`, sub: x.clientName, href: `/orcamentos/${x.id}`, icon: FileText });
       setRemotos(lista);
       setBuscando(false);
     }, 180);

@@ -31,7 +31,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const o = await carregar((await params).token);
   if (!o) return { title: "Orçamento — kreativ.ae", robots: { index: false } };
   return {
-    title: `${numeroOrcamento(o.quote.number)} · ${o.quote.title} — kreativ.ae`,
+    title: `${numeroOrcamento(o.quote.number, o.quote.code)} · ${o.quote.title} — kreativ.ae`,
     robots: { index: false, follow: false },
   };
 }

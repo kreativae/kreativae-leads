@@ -5,7 +5,7 @@
 import { digitsOnly, toWhatsappDigits } from "@/lib/phone";
 import { normalizeWebsite } from "@/lib/osm";
 
-export const DOC_TYPES = ["cnpj", "cpf", "nif", "other"] as const;
+export const DOC_TYPES = ["cnpj", "cpf", "nif", "vat", "other"] as const;
 export type DocType = (typeof DOC_TYPES)[number];
 
 export const CLIENT_STATUSES = [
@@ -47,9 +47,21 @@ export function nifValido(v: string): boolean {
   return dv === Number(d[8]);
 }
 
+/**
+ * Kreativ.ae - Digital Agency — Número de IVA europeu (VAT): duas letras do
+ * país + 2 a 13 letras/números. Sem o prefixo, usa o país do cliente
+ * (a Grécia usa EL). Devolve normalizado, ou null se não tiver esse formato.
+ */
+export function normalizarVat(v: string, country: string): string | null {
+  let s = v.toUpperCase().replace(/[\s.\-]/g, "");
+  if (/^[0-9]/.test(s) && /^[A-Z]{2}$/.test(country)) s = (country === "GR" ? "EL" : country) + s;
+  return /^[A-Z]{2}[A-Z0-9+*]{2,13}$/.test(s) ? s : null;
+}
+
 /** Tipo provável pelo tamanho/país, pra preencher sozinho na tela. */
 export function adivinharDocType(v: string, country: string): DocType | null {
   const d = digitsOnly(v);
+  if (/^[A-Za-z]{2}\s?[0-9]/.test(v.trim())) return "vat";
   if (country === "PT" && d.length === 9) return "nif";
   if (d.length === 14) return "cnpj";
   if (d.length === 11) return "cpf";
@@ -64,6 +76,7 @@ export function formatarDocumento(doc: string | null, tipo: string | null): stri
   if (tipo === "cpf" && d.length === 11)
     return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`;
   if (tipo === "nif" && d.length === 9) return `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}`;
+  if (tipo === "vat") return doc.toUpperCase().replace(/\s+/g, "");
   return doc;
 }
 
@@ -201,8 +214,13 @@ export function lerCamposCliente(
       if (tipo === "cpf" && !cpfValido(doc)) return { ok: false, error: "CPF inválido." };
       if (tipo === "cnpj" && !cnpjValido(doc)) return { ok: false, error: "CNPJ inválido." };
       if (tipo === "nif" && !nifValido(doc)) return { ok: false, error: "NIF inválido." };
+      let vat: string | null = null;
+      if (tipo === "vat") {
+        vat = normalizarVat(doc, country);
+        if (!vat) return { ok: false, error: "VAT inválido: use o código do país + o número (ex.: PT516977458)." };
+      }
       out.docType = tipo;
-      out.document = tipo === "other" ? doc : digitsOnly(doc);
+      out.document = tipo === "other" ? doc : tipo === "vat" ? vat : digitsOnly(doc);
     }
   }
 

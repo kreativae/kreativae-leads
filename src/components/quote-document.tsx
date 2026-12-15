@@ -18,6 +18,8 @@ import { ASSINATURA_PADRAO, emissorPreenchido, formatarIban, nomePais, type Emis
  */
 export interface QuoteDocData {
   number: number;
+  /** Número aleatório (0XXX) ou personalizado; sem ele sai ORC-0001. */
+  code?: string | null;
   title: string;
   status: string;
   currency: string;
@@ -62,6 +64,7 @@ export interface QuoteDocData {
 function documentoCliente(c: QuoteDocData["client"]): { rotulo: string; valor: string } | null {
   if (!c.document) return null;
   const dt = (c.docType ?? "").toLowerCase();
+  if (dt === "vat") return { rotulo: "VAT", valor: c.document.toUpperCase().replace(/\s+/g, "") };
   if (dt === "nif" || (c.country === "PT" && dt !== "other")) {
     const dig = c.document.replace(/\D/g, "");
     return { rotulo: "NIF / VAT", valor: dig.length === 9 ? `PT${dig}` : c.document };
@@ -130,8 +133,7 @@ export function QuoteDocument({ q, fatura }: { q: QuoteDocData; fatura?: FaturaD
     <article className="doc-folha mx-auto w-full max-w-[820px] rounded-2xl border border-black/[0.06] bg-white px-6 py-8 text-[#1a1c22] shadow-[0_20px_60px_-30px_rgba(0,0,0,0.35)] sm:px-12 sm:py-12">
       <header className="flex flex-wrap items-start justify-between gap-6 border-b border-black/[0.08] pb-7">
         <div className="text-[#101206]">
-          <LogoKreativ className="h-7 w-auto" />
-          <p className="mt-2 text-[12px] text-[#6b707a]">{assinatura}</p>
+          <LogoKreativ className="h-auto w-[240px] max-w-full sm:w-[296px]" tagline={assinatura} />
         </div>
         <div className="sm:text-right">
           {fatura && (
@@ -141,7 +143,7 @@ export function QuoteDocument({ q, fatura }: { q: QuoteDocData; fatura?: FaturaD
           )}
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6b707a]">{nomeDoc}</p>
           <p className="font-display text-[22px] font-bold tracking-tight">
-            {fatura ? `#${fatura.codigo}` : numeroOrcamento(q.number)}
+            {fatura ? `#${fatura.codigo}` : numeroOrcamento(q.number, q.code)}
           </p>
           <p className="mt-1 text-[12.5px] text-[#6b707a]">
             {dataBr(fatura ? fatura.emitidaEm : (q.sentAt ?? q.createdAt), q.client.country)}

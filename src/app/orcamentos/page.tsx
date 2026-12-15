@@ -10,6 +10,7 @@ import { STATUS_UI } from "@/lib/quotes-ui";
 interface QuoteRow {
   id: string;
   number: number;
+  code: string | null;
   title: string;
   status: string;
   currency: string;
@@ -182,8 +183,8 @@ function OrcamentosConteudo() {
                 href={`/orcamentos/${q.id}`}
                 className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-white/[0.05] px-4 py-3.5 transition-colors last:border-0 hover:bg-white/[0.02]"
               >
-                <span className="w-[74px] shrink-0 font-mono text-[12px] text-zinc-500">
-                  {numeroOrcamento(q.number)}
+                <span className="w-[84px] shrink-0 truncate font-mono text-[12px] text-zinc-500">
+                  {numeroOrcamento(q.number, q.code)}
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[14px] font-semibold text-zinc-100">{q.title}</p>

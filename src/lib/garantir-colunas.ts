@@ -100,6 +100,12 @@ export function garantirTabelasClientes(): Promise<void> {
 /** Tabelas de orçamentos (migração 0014_orcamentos) — mesmo esquema de cima. */
 let prontoOrcamentos: Promise<void> | null = null;
 
+/** Kreativ.ae - Digital Agency — Coluna do número personalizado/aleatório (migração 0018). */
+async function garantirCodigoOrcamento(): Promise<void> {
+  await db.execute(sql`alter table "quotes" add column if not exists "code" text`);
+  await db.execute(sql`create unique index if not exists "quotes_code_key" on "quotes" ("code")`);
+}
+
 export function garantirTabelasOrcamentos(): Promise<void> {
   prontoOrcamentos ??= (async () => {
     await garantirTabelasClientes();
@@ -107,7 +113,10 @@ export function garantirTabelasOrcamentos(): Promise<void> {
       select table_name from information_schema.tables
       where table_name in ('quotes', 'quote_items')
     `);
-    if (rows.length === 2) return;
+    if (rows.length === 2) {
+      await garantirCodigoOrcamento();
+      return;
+    }
     await db.execute(sql`
       create table if not exists "quotes" (
         "id" uuid primary key default gen_random_uuid() not null,
@@ -153,6 +162,7 @@ export function garantirTabelasOrcamentos(): Promise<void> {
         "billing" text default 'one_time' not null
       )
     `);
+    await garantirCodigoOrcamento();
   })().catch((err) => {
     prontoOrcamentos = null;
     throw err;

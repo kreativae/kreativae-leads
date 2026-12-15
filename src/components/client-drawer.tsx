@@ -65,7 +65,7 @@ export interface ClientContact {
   isPrimary: number;
 }
 
-const DOC_LABEL: Record<string, string> = { cnpj: "CNPJ", cpf: "CPF", nif: "NIF", other: "Outro" };
+const DOC_LABEL: Record<string, string> = { cnpj: "CNPJ", cpf: "CPF", nif: "NIF", vat: "VAT", other: "Outro" };
 
 type FormCliente = Record<
   | "name"

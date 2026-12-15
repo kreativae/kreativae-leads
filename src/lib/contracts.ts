@@ -152,11 +152,13 @@ export function qualificacao(c: ClienteParaContrato): string {
         ? `inscrita no CPF/MF sob nº ${doc || faltando("CPF")}`
         : c.docType === "nif"
           ? `com NIF nº ${doc || faltando("NIF")}`
-          : doc
-            ? `documento nº ${doc}`
-            : c.country === "PT"
-              ? `com NIF nº ${faltando("NIF")}`
-              : `inscrita no CNPJ/MF sob nº ${faltando("CNPJ")}`;
+          : c.docType === "vat"
+            ? `com número de IVA (VAT) ${doc || faltando("VAT")}`
+            : doc
+              ? `documento nº ${doc}`
+              : c.country === "PT"
+                ? `com NIF nº ${faltando("NIF")}`
+                : `inscrita no CNPJ/MF sob nº ${faltando("CNPJ")}`;
   return [...partes.filter(Boolean), docTexto].join(", ");
 }
 

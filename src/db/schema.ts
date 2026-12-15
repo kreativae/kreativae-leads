@@ -443,6 +443,9 @@ export const quotes = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     // Sequencial humano (ORC-0001); único, calculado no insert.
     number: integer("number").notNull(),
+    // Kreativ.ae - Digital Agency — Número como sai no documento quando não é o
+    // sequencial: aleatório (0XXX) ou digitado por você. Nulo = ORC-0001.
+    code: text("code"),
     clientId: uuid("client_id")
       .notNull()
       .references(() => clients.id, { onDelete: "restrict" }),
@@ -474,6 +477,7 @@ export const quotes = pgTable(
   (t) => [
     uniqueIndex("quotes_number_key").on(t.number),
     uniqueIndex("quotes_public_token_key").on(t.publicToken),
+    uniqueIndex("quotes_code_key").on(t.code),
   ],
 );
 

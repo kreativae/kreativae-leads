@@ -124,3 +124,21 @@ describe("contatos e conversão de lead", () => {
     expect(c).toMatchObject({ name: "Padaria Pão Bom", instagram: "paobom", country: "PT", status: "active" });
   });
 });
+
+// Kreativ.ae - Digital Agency — VAT europeu
+import { normalizarVat } from "@/lib/clients";
+describe("normalizarVat", () => {
+  it("aceita com prefixo, tira espaços e pontos", () => {
+    expect(normalizarVat("pt 516.977.458", "BR")).toBe("PT516977458");
+  });
+  it("sem prefixo usa o país do cliente", () => {
+    expect(normalizarVat("516977458", "PT")).toBe("PT516977458");
+  });
+  it("recusa o que não tem formato de VAT", () => {
+    expect(normalizarVat("1", "PT")).toBeNull();
+    expect(normalizarVat("abc", "PT")).toBeNull();
+  });
+  it("adivinha VAT quando começa com o código do país", () => {
+    expect(adivinharDocType("PT516977458", "BR")).toBe("vat");
+  });
+});

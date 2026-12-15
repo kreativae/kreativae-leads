@@ -28,6 +28,7 @@ export async function GET(req: Request) {
       or(
         ilike(quotes.title, `%${q}%`),
         ilike(clients.name, `%${q}%`),
+        ilike(quotes.code, `%${q.replace(/^#/, "")}%`),
         ...(n > 0 ? [eq(quotes.number, n)] : []),
       )!,
     );
@@ -37,6 +38,7 @@ export async function GET(req: Request) {
     .select({
       id: quotes.id,
       number: quotes.number,
+      code: quotes.code,
       title: quotes.title,
       status: quotes.status,
       currency: quotes.currency,

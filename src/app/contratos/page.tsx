@@ -5,7 +5,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, FileSignature, Loader2, Plus, Search, Settings2, X } from "lucide-react";
-import { formatarMoeda } from "@/lib/quotes";
+import { formatarMoeda, numeroOrcamento } from "@/lib/quotes";
 import { numeroContrato } from "@/lib/contracts";
 import { CONTRACT_STATUS_UI } from "@/lib/contracts-ui";
 
@@ -27,6 +27,7 @@ interface ClienteOpt {
 interface OrcamentoOpt {
   id: string;
   number: number;
+  code?: string | null;
   title: string;
   totalOneTimeCents: number;
   currency: string;
@@ -157,7 +158,7 @@ function NovoContrato({ inicial, onFechar }: { inicial: { cliente?: string; orca
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[14px] font-semibold text-white">{q.clientName}</span>
                     <span className="block truncate text-[12px] text-zinc-500">
-                      ORC-{String(q.number).padStart(4, "0")} aprovado · {q.title}
+                      {numeroOrcamento(q.number, q.code)} aprovado · {q.title}
                     </span>
                   </span>
                   <span className="shrink-0 font-serif text-[20px] text-white">{formatarMoeda(q.totalOneTimeCents, q.currency)}</span>
@@ -185,7 +186,7 @@ function NovoContrato({ inicial, onFechar }: { inicial: { cliente?: string; orca
               <option value="">Nenhuma (preencher o valor à mão)</option>
               {orcamentos.map((q) => (
                 <option key={q.id} value={q.id}>
-                  ORC-{String(q.number).padStart(4, "0")} · {q.title} · {formatarMoeda(q.totalOneTimeCents, q.currency)}
+                  {numeroOrcamento(q.number, q.code)} · {q.title} · {formatarMoeda(q.totalOneTimeCents, q.currency)}
                 </option>
               ))}
             </select>

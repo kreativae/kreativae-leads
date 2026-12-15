@@ -20,6 +20,8 @@ export interface Emissor {
   prefixoFatura: string;
   /** Número a partir do qual as faturas continuam (vazio = segue a sequência). */
   proximaFatura: string;
+  /** Novos orçamentos: "aleatoria" (0XXX, padrão) ou "sequencial" (ORC-0001). */
+  numeracaoOrcamento: "aleatoria" | "sequencial";
 }
 
 export const ASSINATURA_PADRAO = "kreativ.ae · sites, marcas e presença digital";
@@ -35,6 +37,7 @@ export const EMISSOR_VAZIO: Emissor = {
   assinatura: "",
   prefixoFatura: "",
   proximaFatura: "",
+  numeracaoOrcamento: "aleatoria",
 };
 
 export function lerEmissor(raw: string | null | undefined): Emissor {
@@ -53,6 +56,7 @@ export function lerEmissor(raw: string | null | undefined): Emissor {
       assinatura: s("assinatura").slice(0, 120),
       prefixoFatura: s("prefixoFatura").slice(0, 12),
       proximaFatura: s("proximaFatura").replace(/\D/g, "").slice(0, 9),
+      numeracaoOrcamento: o.numeracaoOrcamento === "sequencial" ? "sequencial" : "aleatoria",
     };
   } catch {
     return { ...EMISSOR_VAZIO };

@@ -120,3 +120,18 @@ it("primeiroNome pula títulos", () => {
   expect(primeiroNome("Carlos")).toBe("Carlos");
   expect(primeiroNome(null)).toBeNull();
 });
+
+// Kreativ.ae - Digital Agency — número aleatório / personalizado
+import { codigoAleatorio } from "@/lib/quotes";
+describe("número do orçamento", () => {
+  it("mostra o código quando existe", () => {
+    expect(numeroOrcamento(7, "0472")).toBe("#0472");
+    expect(numeroOrcamento(7, null)).toBe("ORC-0007");
+  });
+  it("sorteia 0XXX sem repetir os usados", () => {
+    const usados = new Set(Array.from({ length: 998 }, (_, i) => `0${String(i + 1).padStart(3, "0")}`));
+    expect(codigoAleatorio(usados)).toBe("0999");
+    expect(codigoAleatorio(new Set([...usados, "0999"]))).toBeNull();
+    expect(codigoAleatorio(new Set(), () => 0)).toBe("0001");
+  });
+});

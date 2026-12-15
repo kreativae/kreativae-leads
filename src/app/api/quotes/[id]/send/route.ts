@@ -59,11 +59,12 @@ export async function POST(req: Request, ctx: Ctx) {
       nomeContato: contact?.name ?? null,
       titulo: q.title,
       numero: q.number,
+      codigo: q.code,
       link,
       country: c.country,
     });
     await marcarEnviado();
-    await logEvent({ source: "quotes", status: "ok", message: `${numeroOrcamento(q.number)} aberto no WhatsApp para ${c.name}` });
+    await logEvent({ source: "quotes", status: "ok", message: `${numeroOrcamento(q.number, q.code)} aberto no WhatsApp para ${c.name}` });
     return NextResponse.json({
       ok: true,
       message,
@@ -89,7 +90,7 @@ export async function POST(req: Request, ctx: Ctx) {
     const html = `
 <div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;color:#1a1a1a;line-height:1.55">
   <p>${ola}</p>
-  <p>Segue ${c.country === "PT" ? "a proposta" : "o orçamento"} <strong>${esc(q.title)}</strong> (${numeroOrcamento(q.number)})${total ? `, no valor de <strong>${esc(total)}</strong>` : ""}.</p>
+  <p>Segue ${c.country === "PT" ? "a proposta" : "o orçamento"} <strong>${esc(q.title)}</strong> (${numeroOrcamento(q.number, q.code)})${total ? `, no valor de <strong>${esc(total)}</strong>` : ""}.</p>
   <p style="margin:28px 0"><a href="${esc(link)}" style="background:#101206;color:#d1f64b;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:bold">Ver ${c.country === "PT" ? "proposta" : "orçamento"}</a></p>
   <p>Pelo link dá pra ver todos os detalhes, baixar em PDF e aprovar.</p>
   <p style="color:#666;font-size:13px">Kreativ.ae</p>
@@ -98,12 +99,12 @@ export async function POST(req: Request, ctx: Ctx) {
       apiKey: resend.apiKey,
       from: resend.from,
       to,
-      subject: `${c.country === "PT" ? "Proposta" : "Orçamento"} ${numeroOrcamento(q.number)} — ${q.title}`,
+      subject: `${c.country === "PT" ? "Proposta" : "Orçamento"} ${numeroOrcamento(q.number, q.code)} — ${q.title}`,
       html,
     });
     if (!r.ok) return NextResponse.json({ ok: false, error: r.error ?? "Falha no envio." }, { status: 502 });
     await marcarEnviado();
-    await logEvent({ source: "quotes", status: "ok", message: `${numeroOrcamento(q.number)} enviado por e-mail para ${to}` });
+    await logEvent({ source: "quotes", status: "ok", message: `${numeroOrcamento(q.number, q.code)} enviado por e-mail para ${to}` });
     return NextResponse.json({ ok: true, to });
   }
 

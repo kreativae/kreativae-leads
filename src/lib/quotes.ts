@@ -88,7 +88,8 @@ export function lerValorEmCentavos(v: string): number | null {
   return Number.isFinite(n) ? Math.round(n * 100) : null;
 }
 
-export function numeroOrcamento(n: number): string {
+export function numeroOrcamento(n: number, code?: string | null): string {
+  if (code) return `#${code}`;
   return `ORC-${String(n).padStart(4, "0")}`;
 }
 
@@ -209,16 +210,31 @@ export function primeiroNome(nome: string | null): string | null {
   return p ?? partes[0] ?? null;
 }
 
+/** Kreativ.ae - Digital Agency — Número digitado: letras, números, ponto, barra e hífen. */
+export const RE_CODIGO_ORCAMENTO = /^[A-Za-z0-9][A-Za-z0-9./-]{0,19}$/;
+
+/** Número aleatório no formato 0XXX (0001–0999) que ainda não esteja em uso. */
+export function codigoAleatorio(usados: Set<string>, rnd: () => number = Math.random): string | null {
+  const livres: string[] = [];
+  for (let i = 1; i <= 999; i++) {
+    const c = `0${String(i).padStart(3, "0")}`;
+    if (!usados.has(c)) livres.push(c);
+  }
+  if (livres.length === 0) return null;
+  return livres[Math.floor(rnd() * livres.length)];
+}
+
 /** Mensagem pronta pra mandar o link por WhatsApp. */
 export function mensagemEnvio(opts: {
   nomeContato: string | null;
   titulo: string;
   numero: number;
+  codigo?: string | null;
   link: string;
   country: string;
 }): string {
   const nome = primeiroNome(opts.nomeContato);
   const ola = nome ? `Olá, ${nome}!` : "Olá!";
   const verbo = opts.country === "PT" ? "Segue a proposta" : "Segue o orçamento";
-  return `${ola} ${verbo} *${opts.titulo}* (${numeroOrcamento(opts.numero)}):\n${opts.link}\n\nPelo link dá pra ver os detalhes, baixar em PDF e aprovar. Qualquer dúvida, é só chamar.`;
+  return `${ola} ${verbo} *${opts.titulo}* (${numeroOrcamento(opts.numero, opts.codigo)}):\n${opts.link}\n\nPelo link dá pra ver os detalhes, baixar em PDF e aprovar. Qualquer dúvida, é só chamar.`;
 }

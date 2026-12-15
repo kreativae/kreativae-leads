@@ -2,7 +2,9 @@ import { randomBytes } from "crypto";
 import { db } from "@/db";
 import { clientContacts, clients, quoteItems, quotes } from "@/db/schema";
 import { asc, desc, eq, sql } from "drizzle-orm";
-import { calcularTotais, type CamposOrcamento, type ItemEntrada } from "@/lib/quotes";
+import { getSetting } from "@/lib/settings-db";
+import { lerEmissor } from "@/lib/emissor";
+import { calcularTotais, codigoAleatorio, type CamposOrcamento, type ItemEntrada } from "@/lib/quotes";
 
 export function novoTokenPublico(): string {
   return randomBytes(18).toString("base64url");
@@ -27,18 +29,29 @@ export async function criarOrcamento(
   itens: ItemEntrada[],
   userId: string | null,
 ) {
+  // Numeração escolhida em Ajustes → Dados de faturação (padrão: aleatória 0XXX).
+  const aleatoria = lerEmissor(await getSetting("issuer_profile")).numeracaoOrcamento === "aleatoria";
   for (let tentativa = 0; tentativa < 5; tentativa++) {
     try {
       return await db.transaction(async (tx) => {
         const [{ prox }] = await tx
           .select({ prox: sql<number>`coalesce(max(${quotes.number}), 0) + 1` })
           .from(quotes);
+        let code: string | null = null;
+        if (aleatoria) {
+          const usados = await tx
+            .select({ code: quotes.code })
+            .from(quotes)
+            .where(sql`${quotes.code} ~ '^0[0-9]{3}$'`);
+          code = codigoAleatorio(new Set(usados.map((u) => u.code!)));
+        }
         const [q] = await tx
           .insert(quotes)
           .values({
             ...campos,
             ...totaisDe(campos, itens),
             number: Number(prox),
+            code,
             publicToken: novoTokenPublico(),
             createdBy: userId,
           })
@@ -50,7 +63,7 @@ export async function criarOrcamento(
       });
     } catch (err) {
       const msg = err instanceof Error ? `${err.message} ${String((err as { cause?: unknown }).cause ?? "")}` : "";
-      if (!msg.includes("quotes_number_key")) throw err;
+      if (!msg.includes("quotes_number_key") && !msg.includes("quotes_code_key")) throw err;
     }
   }
   throw new Error("Não foi possível numerar o orçamento.");

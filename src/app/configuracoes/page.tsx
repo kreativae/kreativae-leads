@@ -2072,6 +2072,37 @@ function DadosFaturacao() {
         <span className={rotulo}>Chave Pix (orçamentos em real)</span>
         <input value={e.pix} onChange={(ev) => set("pix", ev.target.value)} placeholder="E-mail, telefone, CPF/CNPJ ou chave aleatória" className={campo} />
       </label>
+      <div className="border-t border-white/[0.06] pt-3">
+        <span className={rotulo}>Número dos novos orçamentos</span>
+        <div role="radiogroup" aria-label="Número dos novos orçamentos" className="mt-1.5 grid gap-2 sm:grid-cols-2">
+          {(
+            [
+              ["aleatoria", "Aleatório", "#0472 — sorteado de 0001 a 0999, sem repetir"],
+              ["sequencial", "Sequencial", "ORC-0001, ORC-0002…"],
+            ] as const
+          ).map(([v, t, d]) => {
+            const on = e.numeracaoOrcamento === v;
+            return (
+              <button
+                key={v}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => setE((x) => (x ? { ...x, numeracaoOrcamento: v } : x))}
+                className={`rounded-[10px] border p-3 text-left transition-colors ${
+                  on ? "border-volt/60 bg-volt/[0.06]" : "border-white/[0.12] hover:border-white/25"
+                }`}
+              >
+                <span className="block text-[13px] font-semibold text-zinc-100">{t}</span>
+                <span className="block font-mono text-[11.5px] text-zinc-500">{d}</span>
+              </button>
+            );
+          })}
+        </div>
+        <span className="mt-1 block text-[11.5px] text-zinc-500">
+          Em qualquer orçamento dá para digitar um número seu: clique no número, no topo do editor.
+        </span>
+      </div>
       <div className="grid gap-3 border-t border-white/[0.06] pt-3 sm:grid-cols-2">
         <label className="block">
           <span className={rotulo}>Prefixo das faturas</span>

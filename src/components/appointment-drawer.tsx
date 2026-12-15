@@ -120,7 +120,7 @@ export function AppointmentDrawer({
 
   const [clientes, setClientes] = useState<{ id: string; name: string }[]>([]);
   const [orcamentos, setOrcamentos] = useState<
-    { id: string; number: number; title: string }[]
+    { id: string; number: number; code?: string | null; title: string }[]
   >([]);
   const [salvando, setSalvando] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -143,7 +143,7 @@ export function AppointmentDrawer({
     }
     fetch(`/api/quotes?clientId=${clientId}`, { cache: "no-store" })
       .then((r) => r.json())
-      .then((d: { quotes?: { id: string; number: number; title: string }[] }) =>
+      .then((d: { quotes?: { id: string; number: number; code?: string | null; title: string }[] }) =>
         setOrcamentos(d.quotes ?? []),
       )
       .catch(() => {});
@@ -441,7 +441,7 @@ export function AppointmentDrawer({
                 </option>
                 {orcamentos.map((q) => (
                   <option key={q.id} value={q.id}>
-                    {numeroOrcamento(q.number)} · {q.title}
+                    {numeroOrcamento(q.number, q.code)} · {q.title}
                   </option>
                 ))}
               </select>

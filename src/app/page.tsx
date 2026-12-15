@@ -7,7 +7,7 @@ import { ArrowRight, CalendarDays, FileSignature, Flame, MessageCircle, RotateCc
 import { db } from "@/db";
 import { appointments, clients, contracts, conversations, leads, quotes } from "@/db/schema";
 import { LEAD_STATUSES } from "@/lib/constants";
-import { formatarMoeda } from "@/lib/quotes";
+import { formatarMoeda, numeroOrcamento } from "@/lib/quotes";
 import { timeAgo } from "@/lib/format";
 import { getSessionUser } from "@/lib/auth";
 
@@ -75,6 +75,7 @@ export default async function HojePage() {
       .select({
         id: quotes.id,
         number: quotes.number,
+        code: quotes.code,
         title: quotes.title,
         clientId: quotes.clientId,
         clientName: clients.name,
@@ -101,7 +102,7 @@ export default async function HojePage() {
       .orderBy(desc(conversations.lastMessageAt))
       .limit(3),
     db
-      .select({ id: quotes.id, number: quotes.number, clientName: clients.name, updatedAt: quotes.updatedAt })
+      .select({ id: quotes.id, number: quotes.number, code: quotes.code, clientName: clients.name, updatedAt: quotes.updatedAt })
       .from(quotes)
       .innerJoin(clients, eq(clients.id, quotes.clientId))
       .where(and(eq(quotes.status, "sent"), lt(quotes.updatedAt, tresDias)))
@@ -147,7 +148,7 @@ export default async function HojePage() {
       icon: FileSignature,
       tom: "volt" as const,
       titulo: `${q.clientName} aprovou a proposta`,
-      sub: `ORC-${String(q.number).padStart(4, "0")} · ${q.title} · ${formatarMoeda(q.total, q.currency)} · falta o contrato`,
+      sub: `${numeroOrcamento(q.number, q.code)} · ${q.title} · ${formatarMoeda(q.total, q.currency)} · falta o contrato`,
       acao: "Gerar contrato",
       href: `/contratos?novo=1&cliente=${q.clientId}&orcamento=${q.id}`,
     })),
@@ -165,7 +166,7 @@ export default async function HojePage() {
       icon: Send,
       tom: "neutro" as const,
       titulo: `Proposta para ${q.clientName} sem resposta`,
-      sub: `ORC-${String(q.number).padStart(4, "0")} enviada ${timeAgo(q.updatedAt)}`,
+      sub: `${numeroOrcamento(q.number, q.code)} enviada ${timeAgo(q.updatedAt)}`,
       acao: "Cobrar retorno",
       href: `/orcamentos/${q.id}`,
     })),

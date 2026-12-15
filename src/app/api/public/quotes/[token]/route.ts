@@ -58,7 +58,7 @@ export async function POST(req: Request, ctx: Ctx) {
   await logEvent({
     source: "quotes",
     status: "ok",
-    message: `${numeroOrcamento(q.number)} ${action === "approved" ? "APROVADO" : "recusado"} pelo cliente (${name})`,
+    message: `${numeroOrcamento(q.number, q.code)} ${action === "approved" ? "APROVADO" : "recusado"} pelo cliente (${name})`,
     detail: note,
   });
   return NextResponse.json({ ok: true, status: action });
