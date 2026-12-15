@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/overlay";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -39,6 +40,7 @@ interface SearchRow {
 }
 
 export default function SearchesPage() {
+  const confirmar = useConfirm();
   const [rows, setRows] = useState<SearchRow[] | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [moreId, setMoreId] = useState<string | null>(null);
@@ -104,7 +106,13 @@ export default function SearchesPage() {
   }
 
   async function remove(id: string) {
-    if (!window.confirm("Excluir esta pesquisa do histórico? Os leads capturados são mantidos."))
+    if (
+      !(await confirmar({
+        title: "Excluir esta pesquisa do histórico?",
+        body: "Os leads capturados por ela continuam no pipeline.",
+        confirmLabel: "Excluir pesquisa",
+      }))
+    )
       return;
     setDeletingId(id);
     try {
@@ -118,7 +126,7 @@ export default function SearchesPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-[30px] font-semibold leading-[1.05] tracking-[-0.035em] text-white md:text-[34px]">
+        <h1 className="font-serif text-[40px] font-normal leading-[0.95] tracking-[-0.02em] text-white md:text-[48px]">
           Últimas pesquisas
         </h1>
         <p className="mt-2 text-[14.5px] text-zinc-400">

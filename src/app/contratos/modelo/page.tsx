@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/overlay";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Loader2, RotateCcw, Save, X } from "lucide-react";
@@ -28,6 +29,7 @@ function exemploDoFiltro(c: CampoContrato): string {
 }
 
 export default function ModeloContratoPage() {
+  const confirmar = useConfirm();
   const [nome, setNome] = useState("");
   const [corpo, setCorpo] = useState<string | null>(null);
   const [original, setOriginal] = useState(true);
@@ -49,7 +51,7 @@ export default function ModeloContratoPage() {
   const previa = useMemo(() => (corpo == null ? "" : preencher(corpo, EXEMPLO)), [corpo]);
 
   async function salvar(reset = false) {
-    if (reset && !confirm("Voltar o modelo para o texto original? As suas alterações no modelo se perdem.")) return;
+    if (reset && !(await confirmar({ title: "Voltar o modelo para o texto original?", body: "As suas alterações no modelo se perdem.", confirmLabel: "Restaurar original" }))) return;
     setOcupado(true);
     setAviso(null);
     const res = await fetch("/api/contract-template", {

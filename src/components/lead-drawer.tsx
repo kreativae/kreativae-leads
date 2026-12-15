@@ -1,5 +1,7 @@
 "use client";
 
+import { Portal } from "./ui/overlay";
+import { JourneyTrail, etapaDoStatus } from "./ui/journey";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { QRCodeSVG } from "qrcode.react";
@@ -21,6 +23,7 @@ import {
   CalendarPlus,
   Loader2,
   Mail,
+  FileText,
   Map,
   Pencil,
   MapPin,
@@ -434,6 +437,9 @@ export function LeadDrawer({
   const meuNome = useMeuNome();
   const automacaoAtiva = useAutomacaoAtiva();
   const [editandoContato, setEditandoContato] = useState(false);
+  // Ficha em abas: cada lead abre no Resumo.
+  const [aba, setAba] = useState<"resumo" | "site" | "abordagem" | "notas">("resumo");
+  useEffect(() => setAba("resumo"), [lead.id]);
   const [salvandoContato, setSalvandoContato] = useState(false);
   const [erroContato, setErroContato] = useState<string | null>(null);
   const [form, setForm] = useState({
@@ -775,21 +781,21 @@ export function LeadDrawer({
     }
   }
 
-  return (
+  const conteudo = (
     <>
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         onClick={onClose}
-        className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm"
+        className="fixed inset-0 z-[70] bg-[var(--scrim)] backdrop-blur-[3px]"
       />
       <motion.aside
-        initial={{ x: "100%" }}
-        animate={{ x: 0 }}
-        exit={{ x: "100%" }}
-        transition={{ type: "spring", stiffness: 380, damping: 38 }}
-        className="fixed inset-y-0 right-0 z-50 flex w-full max-w-lg flex-col border-l border-white/[0.08] bg-panel shadow-2xl"
+        initial={{ x: 24, opacity: 0 }}
+        animate={{ x: 0, opacity: 1 }}
+        exit={{ x: 24, opacity: 0 }}
+        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+        className="kr-sheet fixed z-[71] flex flex-col bg-sheet"
       >
         {/* Header */}
         <div className="border-b border-white/[0.07] p-5 md:p-6">
@@ -839,6 +845,42 @@ export function LeadDrawer({
             </div>
           </div>
 
+          <div className="mt-5">
+            <JourneyTrail etapa={etapaDoStatus(lead.status, !!clienteId)} />
+          </div>
+
+          {/* Ações rápidas */}
+          <div className="mt-4 grid grid-cols-4 gap-2">
+            {[
+              { label: "WhatsApp", href: lead.whatsapp ? `https://wa.me/${lead.whatsapp}` : null, icon: MessageCircle, ext: true },
+              { label: "Ligar", href: lead.phone ? `tel:${lead.phone}` : lead.whatsapp ? `tel:+${lead.whatsapp}` : null, icon: Phone, ext: false },
+              { label: "E-mail", href: lead.email ? `mailto:${lead.email}` : null, icon: Mail, ext: false },
+              { label: "Orçamento", href: clienteId ? `/orcamentos/novo?cliente=${clienteId}` : "/orcamentos/novo", icon: FileText, ext: false },
+            ].map((a) =>
+              a.href ? (
+                <a
+                  key={a.label}
+                  href={a.href}
+                  target={a.ext ? "_blank" : undefined}
+                  rel={a.ext ? "noreferrer" : undefined}
+                  className="flex flex-col items-center gap-1 rounded-[11px] border border-white/[0.09] bg-panel py-2.5 text-[12px] font-semibold text-zinc-100 hover:border-white/20"
+                >
+                  <a.icon className="h-[17px] w-[17px]" strokeWidth={1.8} />
+                  {a.label}
+                </a>
+              ) : (
+                <span
+                  key={a.label}
+                  title="Sem esse dado no lead"
+                  className="flex flex-col items-center gap-1 rounded-[11px] border border-dashed border-white/[0.09] py-2.5 text-[12px] font-semibold text-zinc-600"
+                >
+                  <a.icon className="h-[17px] w-[17px]" strokeWidth={1.8} />
+                  {a.label}
+                </span>
+              ),
+            )}
+          </div>
+
           {/* Status switch */}
           <div className="mt-4 flex flex-wrap gap-1.5">
             {LEAD_STATUSES.map((s) => (
@@ -885,11 +927,34 @@ export function LeadDrawer({
                 </button>
               ))}
           </div>
+
+          <div role="tablist" aria-label="Seções da ficha" className="-mb-5 mt-4 flex gap-4 md:-mb-6">
+            {(
+              [
+                ["resumo", "Resumo"],
+                ["site", "Site"],
+                ["abordagem", "Abordagem"],
+                ["notas", lead.notes ? "Notas ·" : "Notas"],
+              ] as const
+            ).map(([k, rotulo]) => (
+              <button
+                key={k}
+                type="button"
+                role="tab"
+                aria-selected={aba === k}
+                onClick={() => setAba(k)}
+                className={`relative pb-2.5 text-[13.5px] ${aba === k ? "font-semibold text-white" : "text-zinc-500 hover:text-zinc-200"}`}
+              >
+                {rotulo}
+                {aba === k && <motion.span layoutId="ficha-aba" className="absolute inset-x-0 -bottom-px h-[2px] rounded-full bg-white" />}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* Body */}
         <div className="flex-1 space-y-7 overflow-y-auto overflow-x-hidden p-5 md:p-6">
-          {/* Contact */}
+          {aba === "resumo" && (
           <section>
             <div className="flex items-center justify-between">
               <SectionTitle>Dados de contato</SectionTitle>
@@ -1482,8 +1547,9 @@ export function LeadDrawer({
               </div>
             )}
           </section>
+          )}
 
-          {/* Site health */}
+          {aba === "site" && (
           <section>
             <SectionTitle>Saúde do site</SectionTitle>
             {!lead.website ? (
@@ -1563,8 +1629,9 @@ export function LeadDrawer({
               </button>
             )}
           </section>
+          )}
 
-          {/* WhatsApp approach */}
+          {aba === "abordagem" && (
           <section>
             <SectionTitle>Abordagem pronta</SectionTitle>
             <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
@@ -2069,8 +2136,9 @@ export function LeadDrawer({
               )}
             </div>
           </section>
+          )}
 
-          {/* Notes */}
+          {aba === "notas" && (
           <section>
             <SectionTitle>Anotações</SectionTitle>
             <textarea
@@ -2090,6 +2158,7 @@ export function LeadDrawer({
               Salvar anotações
             </button>
           </section>
+          )}
 
           <div className="flex items-center justify-between border-t border-white/[0.06] pt-5 text-[11.5px] text-zinc-600">
             <span>Capturado {timeAgo(lead.createdAt)}</span>
@@ -2106,6 +2175,7 @@ export function LeadDrawer({
       </motion.aside>
     </>
   );
+  return <Portal>{conteudo}</Portal>;
 }
 
 function SectionTitle({ children }: { children: React.ReactNode }) {

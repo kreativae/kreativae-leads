@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm, useToast } from "@/components/ui/overlay";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { AnimatePresence } from "framer-motion";
@@ -74,6 +75,8 @@ function lerNovosFixado(): boolean | null {
 }
 
 export default function CrmPage() {
+  const confirmar = useConfirm();
+  const avisar = useToast();
   const [columns, setColumns] = useState<Column[] | null>(null);
   const [newTotal, setNewTotal] = useState(0);
   const [groups, setGroups] = useState<Group[]>([]);
@@ -230,14 +233,21 @@ export default function CrmPage() {
   }
 
   async function removerLead(id: string) {
-    if (!window.confirm("Excluir este lead permanentemente?")) return;
+    if (
+      !(await confirmar({
+        title: "Excluir este lead?",
+        body: "Apaga o lead, a conversa e as anotações ligadas a ele. Não dá para desfazer.",
+        confirmLabel: "Excluir lead",
+      }))
+    )
+      return;
     const res = await fetch(`/api/leads/${id}`, { method: "DELETE" });
     const json = (await res.json().catch(() => null)) as {
       ok: boolean;
       error?: string;
     } | null;
     if (!res.ok || !json?.ok) {
-      window.alert(json?.error ?? "Não foi possível excluir o lead.");
+      avisar({ tone: "erro", message: json?.error ?? "Não foi possível excluir o lead." });
       return;
     }
     setSelecionado(null);
@@ -262,7 +272,7 @@ export default function CrmPage() {
     <div className="space-y-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="font-display text-[30px] font-semibold leading-[1.05] tracking-[-0.035em] text-white md:text-[34px]">
+          <h1 className="font-serif text-[40px] font-normal leading-[0.95] tracking-[-0.02em] text-white md:text-[48px]">
             Funil comercial
           </h1>
           <p className="mt-2 text-[14.5px] text-zinc-400">

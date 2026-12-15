@@ -1,27 +1,31 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
+import { Geist, Geist_Mono, Instrument_Serif } from "next/font/google";
 import "./globals.css";
 import { AppShell } from "@/components/shell";
 import { THEME_INIT_SCRIPT } from "@/components/theme";
 
-const grotesk = Space_Grotesk({
+/* Kreativ.ae - Digital Agency — v2 "Mesa de operação":
+   Instrument Serif nos títulos e números grandes, Geist na interface,
+   Geist Mono nos dados. */
+const geist = Geist({
   subsets: ["latin"],
-  variable: "--font-grotesk",
-  weight: ["400", "500", "600", "700"],
-  display: 'swap',
+  variable: "--font-geist",
+  display: "swap",
 });
 
-const inter = Inter({
+const geistMono = Geist_Mono({
   subsets: ["latin"],
-  variable: "--font-inter",
-  display: 'swap',
-});
-
-const jetbrains = JetBrains_Mono({
-  subsets: ["latin"],
-  variable: "--font-jetbrains",
+  variable: "--font-geist-mono",
   weight: ["400", "500"],
+  display: "swap",
+});
+
+const serif = Instrument_Serif({
+  subsets: ["latin"],
+  variable: "--font-instrument",
+  weight: "400",
+  style: ["normal", "italic"],
   display: "swap",
 });
 
@@ -48,7 +52,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="pt-BR" suppressHydrationWarning>
       <body
-        className={`${grotesk.variable} ${inter.variable} ${jetbrains.variable} font-sans bg-ink text-zinc-200 antialiased noise`}
+        className={`${geist.variable} ${geistMono.variable} ${serif.variable} font-sans bg-ink text-zinc-200 antialiased`}
       >
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <AppShell>{children}</AppShell>

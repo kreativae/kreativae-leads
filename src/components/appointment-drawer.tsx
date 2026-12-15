@@ -1,5 +1,6 @@
 "use client";
 
+import { Portal } from "./ui/overlay";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
@@ -246,21 +247,21 @@ export function AppointmentDrawer({
 
   const agendado = !appointment || appointment.status === "scheduled";
 
-  return (
+  const conteudo = (
     <>
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         onClick={onClose}
-        className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm"
+        className="fixed inset-0 z-[70] bg-[var(--scrim)] backdrop-blur-[3px]"
       />
       <motion.aside
-        initial={{ x: "100%" }}
-        animate={{ x: 0 }}
-        exit={{ x: "100%" }}
-        transition={{ type: "spring", stiffness: 380, damping: 38 }}
-        className="fixed inset-y-0 right-0 z-50 flex w-full max-w-lg flex-col border-l border-white/[0.08] bg-panel shadow-2xl"
+        initial={{ x: 24, opacity: 0 }}
+        animate={{ x: 0, opacity: 1 }}
+        exit={{ x: 24, opacity: 0 }}
+        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+        className="kr-sheet fixed z-[71] flex flex-col bg-sheet"
         role="dialog"
         aria-label={novo ? "Novo compromisso" : "Compromisso"}
       >
@@ -577,4 +578,5 @@ export function AppointmentDrawer({
       </motion.aside>
     </>
   );
+  return <Portal>{conteudo}</Portal>;
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { Lightbox } from "@/components/ui/overlay";
+import { useConfirm } from "@/components/ui/overlay";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { upload } from "@vercel/blob/client";
@@ -266,9 +268,13 @@ function edicaoVazia(c: Candidate): Edits {
 }
 
 export default function IaPage() {
+  const confirmar = useConfirm();
   const [fila, setFila] = useState<QueueItem[]>([]);
   const filaRef = useRef<QueueItem[]>([]);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  // Lightbox dos prints (índice em imagensFila; null = fechado).
+  const imagensFila = fila.filter((it) => !!it.imageUrl);
+  const [printAberto, setPrintAberto] = useState<number | null>(null);
   const [addingId, setAddingId] = useState<string | null>(null);
   const [addErrors, setAddErrors] = useState<Record<string, string>>({});
   const [discardingId, setDiscardingId] = useState<string | null>(null);
@@ -539,7 +545,7 @@ export default function IaPage() {
 
   async function limparTudo() {
     if (fila.length === 0) return;
-    if (!confirm("Descartar todos os itens da fila? Não dá pra desfazer.")) return;
+    if (!(await confirmar({ title: `Descartar os ${fila.length} itens da fila?`, body: "As imagens enviadas também são apagadas. Não dá para desfazer.", confirmLabel: "Descartar tudo" }))) return;
     const urls = fila.map((it) => it.imageUrl).filter(Boolean);
     atualizarFila(() => []);
     await fetch("/api/ia/fila?all=true", { method: "DELETE" }).catch(() => {});
@@ -558,7 +564,13 @@ export default function IaPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-display text-[30px] font-semibold leading-[1.05] tracking-[-0.035em] text-white md:text-[34px]">
+          <IaLightbox
+            fila={imagensFila}
+            index={printAberto}
+            onIndex={setPrintAberto}
+            onClose={() => setPrintAberto(null)}
+          />
+          <h1 className="font-serif text-[40px] font-normal leading-[0.95] tracking-[-0.02em] text-white md:text-[48px]">
             IA
           </h1>
           <p className="mt-2 max-w-2xl text-[14.5px] text-zinc-400">
@@ -748,8 +760,9 @@ export default function IaPage() {
                   <img
                     src={item.imageUrl}
                     alt=""
-                    className="h-16 w-16 shrink-0 cursor-pointer rounded-lg object-cover"
-                    onClick={() => setExpanded((s) => ({ ...s, [item.id]: !aberto }))}
+                    title="Ver o print em tela cheia"
+                    className="h-16 w-16 shrink-0 cursor-zoom-in rounded-lg object-cover"
+                    onClick={() => setPrintAberto(imagensFila.findIndex((x) => x.id === item.id))}
                   />
                   <button
                     type="button"
@@ -980,5 +993,80 @@ function Campo({
         className="mt-1 w-full rounded-lg border border-white/[0.09] bg-ink px-3 py-2 text-[12.5px] text-zinc-100 outline-none focus:border-volt/50"
       />
     </div>
+  );
+}
+
+/** Print do anúncio em tela cheia, com o que a IA leu ao lado. */
+function IaLightbox({
+  fila,
+  index,
+  onIndex,
+  onClose,
+}: {
+  fila: QueueItem[];
+  index: number | null;
+  onIndex: (i: number) => void;
+  onClose: () => void;
+}) {
+  const item = index !== null ? fila[index] : undefined;
+  const c = item?.candidate;
+  const lidos: [string, string | null | undefined][] = c
+    ? [
+        ["Empresa", c.companyName],
+        ["Segmento", c.categoryRaw],
+        ["Responsável", c.ownerName],
+        ["WhatsApp", c.whatsapp],
+        ["Telefone", c.phone],
+        ["Instagram", c.instagramHandle ? `@${c.instagramHandle}` : c.instagram],
+        ["Site", c.website],
+        ["Oferta", c.adSummary],
+      ]
+    : [];
+  return (
+    <Lightbox
+      images={fila.map((it) => ({ src: it.imageUrl, alt: it.candidate?.companyName ?? "Print de anúncio", caption: "Print de anúncio enviado para a IA" }))}
+      index={index}
+      onIndex={onIndex}
+      onClose={onClose}
+      actions={
+        item?.addedLeadId || c?.existingLeadId ? (
+          <Link
+            href={`/leads?lead=${item?.addedLeadId ?? c?.existingLeadId}`}
+            className="inline-flex h-[38px] items-center gap-2 rounded-[10px] border border-[#2a2b30] bg-[#15161b] px-3 text-[13px] font-semibold text-[#f2f2ec]"
+          >
+            Abrir lead
+          </Link>
+        ) : null
+      }
+      aside={
+        <>
+          <div className="flex items-center gap-2">
+            <span className="h-2 w-2 rounded-full bg-[#d1f64b]" />
+            <span className="text-[14px] font-semibold">O que a IA leu</span>
+          </div>
+          {!c ? (
+            <p className="text-[12.5px] leading-relaxed text-[#9ea195]">
+              {item?.status === "erro" ? item.error : "Ainda analisando este print…"}
+            </p>
+          ) : (
+            <>
+              <p className="text-[12.5px] leading-relaxed text-[#9ea195]">
+                {c.existingLeadId ? "Já é lead no seu pipeline." : "Ainda não está no seu pipeline."} Confiança {c.confidence}.
+              </p>
+              <div>
+                {lidos
+                  .filter(([, v]) => !!v)
+                  .map(([k, v]) => (
+                    <div key={k} className="flex flex-col gap-0.5 border-t border-[#23242a] py-2.5">
+                      <span className="text-[11.5px] text-[#9ea195]">{k}</span>
+                      <span className="break-words text-[13.5px] font-medium text-[#f2f2ec]">{v}</span>
+                    </div>
+                  ))}
+              </div>
+            </>
+          )}
+        </>
+      }
+    />
   );
 }

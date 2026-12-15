@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/overlay";
 import { Suspense, use, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
@@ -123,6 +124,7 @@ const inputCls =
 const labelCls = "block text-[11.5px] font-semibold uppercase tracking-[0.14em] text-zinc-500";
 
 function Editor({ id }: { id: string }) {
+  const confirmar = useConfirm();
   const router = useRouter();
   const sp = useSearchParams();
   const novo = id === "novo";
@@ -343,7 +345,7 @@ function Editor({ id }: { id: string }) {
 
   async function mudarStatus(status: string) {
     const rotulo = STATUS_UI[status]?.label.toLowerCase();
-    if ((status === "approved" || status === "rejected") && !confirm(`Registrar como ${rotulo} (decisão tomada fora do link)?`))
+    if ((status === "approved" || status === "rejected") && !(await confirmar({ title: `Registrar como ${rotulo}?`, body: "Use quando a decisão foi tomada fora do link (WhatsApp, reunião).", confirmLabel: "Registrar", tone: status === "rejected" ? "danger" : "default" })))
       return;
     await acao(status, async () => {
       const res = await fetch(`/api/quotes/${id}/status`, {
@@ -367,7 +369,7 @@ function Editor({ id }: { id: string }) {
   }
 
   async function excluir() {
-    if (!confirm("Excluir este orçamento? O link enviado ao cliente para de funcionar.")) return;
+    if (!(await confirmar({ title: "Excluir este orçamento?", body: "O link enviado ao cliente para de funcionar. Não dá para desfazer.", confirmLabel: "Excluir orçamento" }))) return;
     await acao("del", async () => {
       const res = await fetch(`/api/quotes/${id}`, { method: "DELETE" });
       if (res.ok) {

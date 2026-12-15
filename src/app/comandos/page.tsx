@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/overlay";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
@@ -97,6 +98,7 @@ function mesmoInput(a: DorkInput, b: DorkInput): boolean {
 }
 
 export default function ComandosPage() {
+  const confirmar = useConfirm();
   const [input, setInput] = useState<DorkInput>(DORK_VAZIO);
   const [modelos, setModelos] = useState<ComandoModelo[] | null>(null);
   const [modeloAtivo, setModeloAtivo] = useState<ComandoModelo | null>(null);
@@ -275,7 +277,7 @@ export default function ComandosPage() {
   }
 
   async function excluirDoHistorico(h: BuscaHistorico | null) {
-    if (!window.confirm(h ? "Tirar esta busca do histórico?" : "Apagar todo o histórico de buscas?"))
+    if (!(await confirmar({ title: h ? "Tirar esta busca do histórico?" : "Apagar todo o histórico de buscas?", confirmLabel: h ? "Tirar" : "Apagar histórico" })))
       return;
     setHistorico((lista) => (h ? (lista?.filter((x) => x.id !== h.id) ?? null) : []));
     await fetch("/api/comandos/historico", {
@@ -310,7 +312,7 @@ export default function ComandosPage() {
   }
 
   async function excluirModelo(m: ComandoModelo) {
-    if (!window.confirm(`Excluir o modelo "${m.nome}"?`)) return;
+    if (!(await confirmar({ title: `Excluir o modelo "${m.nome}"?`, confirmLabel: "Excluir modelo" }))) return;
     setModelos((lista) => lista?.filter((x) => x.id !== m.id) ?? null);
     if (modeloAtivo?.id === m.id) setModeloAtivo(null);
     await fetch("/api/comandos/modelos", {
@@ -330,7 +332,7 @@ export default function ComandosPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-[30px] font-semibold leading-[1.05] tracking-[-0.035em] text-white md:text-[34px]">
+        <h1 className="font-serif text-[40px] font-normal leading-[0.95] tracking-[-0.02em] text-white md:text-[48px]">
           Comandos de busca
         </h1>
         <p className="mt-2 text-[14.5px] text-zinc-400">

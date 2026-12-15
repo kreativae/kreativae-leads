@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/overlay";
 import { use, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -144,6 +145,7 @@ function Campo({
 }
 
 export default function ContratoPage({ params }: { params: Promise<{ id: string }> }) {
+  const confirmar = useConfirm();
   const { id } = use(params);
   const router = useRouter();
   const [dados, setDados] = useState<Dados | null>(null);
@@ -274,7 +276,7 @@ export default function ContratoPage({ params }: { params: Promise<{ id: string 
   }
 
   async function status(action: "signed" | "unsign" | "cancel" | "draft", extra: Record<string, string> = {}) {
-    if (action === "cancel" && !confirm("Cancelar este contrato? O link para de aceitar e ele fica no histórico.")) return;
+    if (action === "cancel" && !(await confirmar({ title: "Cancelar este contrato?", body: "O link para de aceitar assinatura e o contrato fica no histórico.", confirmLabel: "Cancelar contrato", cancelLabel: "Voltar" }))) return;
     setOcupado(action);
     try {
       const res = await fetch(`/api/contracts/${id}/status`, {
@@ -295,7 +297,7 @@ export default function ContratoPage({ params }: { params: Promise<{ id: string 
   }
 
   async function excluir() {
-    if (!confirm("Excluir este rascunho?")) return;
+    if (!(await confirmar({ title: "Excluir este rascunho de contrato?", body: "Não dá para desfazer.", confirmLabel: "Excluir rascunho" }))) return;
     setOcupado("excluir");
     const res = await fetch(`/api/contracts/${id}`, { method: "DELETE" });
     const d = (await res.json()) as { ok: boolean; error?: string };

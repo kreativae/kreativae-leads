@@ -1,32 +1,39 @@
 "use client";
 
+/* Kreativ.ae - Digital Agency — Shell v2: 8 destinos, barra superior com
+   caminho, ⌘K e "Criar", abas das seções agrupadas. */
+
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AnimatePresence, motion, Reorder } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import {
+  ArrowRight,
   Briefcase,
+  CalendarDays,
+  CalendarPlus,
+  ChevronDown,
+  Crosshair,
+  FilePlus2,
   FileSignature,
   FileText,
-  CalendarDays,
-  Crosshair,
-  History,
+  Home,
   LogOut,
+  Menu,
   MessageSquare,
   Plus,
-  Radar,
   Search,
   Settings2,
-  Sparkles,
-  Terminal,
-  SquareKanban,
   ShieldAlert,
+  SquareKanban,
+  UserPlus,
   UserRound,
   Users,
+  type LucideIcon,
 } from "lucide-react";
 import { ThemeToggle } from "./theme";
-import { WorldClock } from "./world-clock";
 import { LogoKreativ } from "./logo";
+import { Kbd, OverlayProvider, Portal } from "./ui/overlay";
 
 const AUTH_PATHS = ["/login", "/registrar"];
 /** Páginas abertas por quem está de fora (cliente vendo orçamento): sem menu nem chamadas internas. */
@@ -77,17 +84,14 @@ async function doLogout() {
 function UserBlock({ me }: { me: Me | null }) {
   if (!me) return null;
   return (
-    <div className="group flex items-center gap-2.5 rounded-xl px-1.5 py-1.5">
+    <div className="flex items-center gap-2.5 rounded-xl px-1.5 py-1.5">
       <Link href="/conta" className="flex min-w-0 flex-1 items-center gap-2.5">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-volt font-display text-[13px] font-bold text-onvolt">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-white font-serif text-[18px] text-volt [html.light_&]:text-[#d1f64b]">
           {me.name.slice(0, 1).toUpperCase()}
         </div>
         <div className="min-w-0 flex-1">
           <div className="truncate text-[13px] font-semibold text-zinc-100">{me.name}</div>
-          <div className="flex items-center gap-1.5 truncate text-[11.5px] text-zinc-500">
-            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" aria-hidden />
-            Sistema online
-          </div>
+          <div className="truncate text-[11.5px] text-zinc-500">{me.role === "owner" ? "Dono" : "Equipe"}</div>
         </div>
       </Link>
       <button
@@ -103,213 +107,448 @@ function UserBlock({ me }: { me: Me | null }) {
   );
 }
 
-type NavItem = { href: string; label: string; icon: typeof Radar };
+type NavItem = { href: string; label: string; icon: LucideIcon; match: string[] };
 
-const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
-  {
-    label: "Prospecção",
-    items: [
-      { href: "/", label: "Radar", icon: Radar },
-      { href: "/buscar", label: "Nova busca", icon: Crosshair },
-      { href: "/buscador", label: "Buscador", icon: Search },
-      { href: "/comandos", label: "Comandos", icon: Terminal },
-      { href: "/ia", label: "IA", icon: Sparkles },
-    ],
-  },
-  {
-    label: "Comercial",
-    items: [
-      { href: "/leads", label: "Leads", icon: Users },
-      { href: "/crm", label: "CRM", icon: SquareKanban },
-      { href: "/clientes", label: "Clientes", icon: Briefcase },
-      { href: "/orcamentos", label: "Orçamentos", icon: FileText },
-      { href: "/contratos", label: "Contratos", icon: FileSignature },
-    ],
-  },
-  {
-    label: "Operação",
-    items: [
-      { href: "/agenda", label: "Agenda", icon: CalendarDays },
-      { href: "/conversas", label: "Conversas", icon: MessageSquare },
-    ],
-  },
-  {
-    label: "Sistema",
-    items: [{ href: "/pesquisas", label: "Pesquisas", icon: History }],
-  },
+/** 13 páginas viraram 8 destinos; as páginas irmãs viram abas da seção. */
+const NAV: NavItem[] = [
+  { href: "/", label: "Início", icon: Home, match: ["/"] },
+  { href: "/buscar", label: "Prospectar", icon: Crosshair, match: ["/buscar", "/buscador", "/comandos", "/ia", "/pesquisas"] },
+  { href: "/leads", label: "Pipeline", icon: SquareKanban, match: ["/leads", "/crm"] },
+  { href: "/clientes", label: "Clientes", icon: Briefcase, match: ["/clientes"] },
+  { href: "/orcamentos", label: "Propostas", icon: FileText, match: ["/orcamentos", "/contratos"] },
+  { href: "/agenda", label: "Agenda", icon: CalendarDays, match: ["/agenda"] },
+  { href: "/conversas", label: "Conversas", icon: MessageSquare, match: ["/conversas"] },
+];
+const AJUSTES: NavItem = { href: "/configuracoes", label: "Ajustes", icon: Settings2, match: ["/configuracoes", "/conta"] };
+
+type Aba = { href: string; label: string; exact?: boolean };
+const ABAS: Record<string, Aba[]> = {
+  Prospectar: [
+    { href: "/buscar", label: "Nova busca" },
+    { href: "/buscador", label: "Buscador" },
+    { href: "/comandos", label: "Comandos" },
+    { href: "/ia", label: "IA" },
+    { href: "/pesquisas", label: "Histórico" },
+  ],
+  Pipeline: [
+    { href: "/leads", label: "Lista" },
+    { href: "/crm", label: "Quadro" },
+  ],
+  Propostas: [
+    { href: "/orcamentos", label: "Orçamentos" },
+    { href: "/contratos", label: "Contratos" },
+  ],
+  Ajustes: [
+    { href: "/configuracoes", label: "Geral", exact: true },
+    { href: "/configuracoes/logs", label: "Registros" },
+    { href: "/conta", label: "Minha conta" },
+  ],
+};
+
+function casa(prefixo: string, pathname: string, exato = false): boolean {
+  if (prefixo === "/" || exato) return pathname === prefixo;
+  return pathname === prefixo || pathname.startsWith(prefixo + "/");
+}
+function secaoAtual(pathname: string): NavItem | null {
+  return [...NAV, AJUSTES].find((n) => n.match.some((m) => casa(m, pathname))) ?? null;
+}
+function abaAtual(secao: NavItem | null, pathname: string): Aba | null {
+  const abas = secao ? ABAS[secao.label] : undefined;
+  if (!abas) return null;
+  // A aba mais específica ganha (Registros antes de Geral).
+  return [...abas].sort((a, b) => b.href.length - a.href.length).find((a) => casa(a.href, pathname, a.exact)) ?? null;
+}
+
+const CRIAR: { href: string; label: string; desc: string; icon: LucideIcon }[] = [
+  { href: "/leads?novo=1", label: "Lead", desc: "Cadastrar uma empresa", icon: UserPlus },
+  { href: "/agenda?novo=1", label: "Compromisso", desc: "Ligação, reunião, entrega", icon: CalendarPlus },
+  { href: "/orcamentos/novo", label: "Orçamento", desc: "Proposta com itens e valores", icon: FilePlus2 },
+  { href: "/contratos?novo=1", label: "Contrato", desc: "A partir de uma proposta", icon: FileSignature },
+  { href: "/buscar", label: "Busca de leads", desc: "Encontrar empresas no mapa", icon: Crosshair },
 ];
 
-const NAV: NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
-
-const EXTRA_PAGES: { href: string; label: string; group: string }[] = [
-  { href: "/configuracoes", label: "Configurações", group: "Sistema" },
-  { href: "/conta", label: "Conta", group: "Sistema" },
-];
-
-/** Grupo e nome da página atual, para o caminho no topo. */
-function paginaAtual(pathname: string): { group: string; label: string } | null {
-  for (const g of NAV_GROUPS) {
-    for (const i of g.items) {
-      if (i.href === "/" ? pathname === "/" : pathname.startsWith(i.href)) {
-        return { group: g.label, label: i.label };
-      }
-    }
-  }
-  const extra = EXTRA_PAGES.find((e) => pathname.startsWith(e.href));
-  return extra ? { group: extra.group, label: extra.label } : null;
+function semAcento(t: string) {
+  return t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 }
 
-function itemAtivo(href: string, pathname: string): boolean {
-  return href === "/" ? pathname === "/" : pathname.startsWith(href);
-}
+type Resultado = { key: string; tipo: "Ações" | "Leads" | "Clientes" | "Propostas" | "Ir para"; label: string; sub?: string; href: string; icon: LucideIcon };
+const FILTROS = ["Tudo", "Leads", "Clientes", "Propostas", "Ações"] as const;
 
-async function lerOrdemNavSalva(): Promise<string[] | null> {
-  try {
-    const res = await fetch("/api/settings/nav-order");
-    const data = (await res.json()) as { ok: boolean; order?: string[] | null };
-    return data.ok ? (data.order ?? null) : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Aplica a ordem salva aos itens ainda existentes; o que não estava salvo (item novo, ou reapareceu) vai pro fim, na ordem padrão. */
-function ordenarNav(itens: NavItem[], ordemSalva: string[] | null): NavItem[] {
-  if (!ordemSalva) return itens;
-  const porHref = new Map(itens.map((i) => [i.href, i]));
-  const ordenados = ordemSalva.map((h) => porHref.get(h)).filter((i): i is NavItem => !!i);
-  const faltando = itens.filter((i) => !ordemSalva.includes(i.href));
-  return [...ordenados, ...faltando];
-}
-
-function Wordmark() {
-  return (
-    <Link href="/" className="flex items-center gap-2.5 px-2" aria-label="kreativ.ae — início">
-      {/* text-white = claro no escuro e tinta no claro: a mesma marca serve aos dois. */}
-      <LogoKreativ className="h-[21px] w-auto text-white" />
-      <span className="ml-auto rounded-md border border-white/10 px-1.5 py-0.5 font-mono text-[10px] text-zinc-500">
-        OS
-      </span>
-    </Link>
-  );
-}
-
-/** Paleta de comandos (⌘K): vai para qualquer página ou atalho digitando. */
+/** ⌘K: ir, achar e fazer. Busca leads, clientes e propostas de verdade. */
 function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const router = useRouter();
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
+  const [filtro, setFiltro] = useState<(typeof FILTROS)[number]>("Tudo");
+  const [remotos, setRemotos] = useState<Resultado[]>([]);
+  const [buscando, setBuscando] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listaRef = useRef<HTMLUListElement>(null);
 
-  const acoes = useMemo(
+  useEffect(() => {
+    if (!open) return;
+    setQ("");
+    setSel(0);
+    setFiltro("Tudo");
+    setRemotos([]);
+    const t = setTimeout(() => inputRef.current?.focus(), 20);
+    return () => clearTimeout(t);
+  }, [open]);
+
+  const soAcoes = q.startsWith(">");
+  const termo = semAcento(soAcoes ? q.slice(1) : q);
+
+  useEffect(() => {
+    if (!open || soAcoes || termo.length < 2) {
+      setRemotos([]);
+      return;
+    }
+    const ctrl = new AbortController();
+    const t = setTimeout(async () => {
+      setBuscando(true);
+      const qs = encodeURIComponent(termo);
+      const pegar = (url: string) => fetch(url, { signal: ctrl.signal }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+      const [l, c, o] = await Promise.all([
+        pegar(`/api/leads?q=${qs}&limit=6`),
+        pegar(`/api/clients?q=${qs}`),
+        pegar(`/api/quotes?q=${qs}`),
+      ]);
+      if (ctrl.signal.aborted) return;
+      const lista: Resultado[] = [];
+      for (const x of ((l as { leads?: { id: string; companyName: string; city?: string | null; segment?: string | null }[] }).leads ?? []).slice(0, 6))
+        lista.push({ key: "l" + x.id, tipo: "Leads", label: x.companyName, sub: [x.segment, x.city].filter(Boolean).join(" · "), href: `/leads?lead=${x.id}`, icon: Users });
+      for (const x of ((c as { clients?: { id: string; name: string; city?: string | null }[] }).clients ?? []).slice(0, 4))
+        lista.push({ key: "c" + x.id, tipo: "Clientes", label: x.name, sub: x.city ?? undefined, href: `/clientes?cliente=${x.id}`, icon: Briefcase });
+      for (const x of ((o as { quotes?: { id: string; number: number; title: string; clientName: string }[] }).quotes ?? []).slice(0, 4))
+        lista.push({ key: "o" + x.id, tipo: "Propostas", label: `#${String(x.number).padStart(3, "0")} · ${x.title}`, sub: x.clientName, href: `/orcamentos/${x.id}`, icon: FileText });
+      setRemotos(lista);
+      setBuscando(false);
+    }, 180);
+    return () => {
+      ctrl.abort();
+      clearTimeout(t);
+      setBuscando(false);
+    };
+  }, [open, termo, soAcoes]);
+
+  const locais = useMemo<Resultado[]>(
     () => [
-      ...NAV_GROUPS.flatMap((g) => g.items.map((i) => ({ href: i.href, label: i.label, group: g.label, icon: i.icon }))),
-      { href: "/configuracoes", label: "Configurações", group: "Sistema", icon: Settings2 },
-      { href: "/conta", label: "Minha conta", group: "Sistema", icon: UserRound },
-      { href: "/contratos?novo=1", label: "Novo contrato", group: "Atalhos", icon: Plus },
-      { href: "/agenda?novo=1", label: "Novo compromisso", group: "Atalhos", icon: Plus },
-      { href: "/buscar", label: "Iniciar nova busca", group: "Atalhos", icon: Plus },
+      ...CRIAR.map((c) => ({ key: "a" + c.href, tipo: "Ações" as const, label: `Criar ${c.label.toLowerCase()}`, sub: c.desc, href: c.href, icon: Plus })),
+      ...[...NAV, AJUSTES].flatMap((n) => {
+        const abas = ABAS[n.label];
+        return abas
+          ? abas.map((a) => ({ key: "g" + a.href, tipo: "Ir para" as const, label: `${n.label} · ${a.label}`, href: a.href, icon: n.icon }))
+          : [{ key: "g" + n.href, tipo: "Ir para" as const, label: n.label, href: n.href, icon: n.icon }];
+      }),
     ],
     [],
   );
-  const termo = q
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim();
-  const filtradas = termo
-    ? acoes.filter((a) =>
-        `${a.label} ${a.group}`
-          .normalize("NFD")
-          .replace(/[\u0300-\u036f]/g, "")
-          .toLowerCase()
-          .includes(termo),
-      )
-    : acoes;
+
+  const itens = useMemo(() => {
+    const loc = termo ? locais.filter((a) => semAcento(`${a.label} ${a.sub ?? ""}`).includes(termo)) : locais;
+    let todos = soAcoes ? loc.filter((x) => x.tipo === "Ações") : [...loc.filter((x) => x.tipo === "Ações"), ...remotos, ...loc.filter((x) => x.tipo === "Ir para")];
+    if (filtro !== "Tudo") todos = todos.filter((x) => x.tipo === filtro);
+    return todos;
+  }, [termo, locais, remotos, soAcoes, filtro]);
+
+  useEffect(() => setSel(0), [itens.length, filtro]);
+  useEffect(() => {
+    listaRef.current?.querySelector(`[data-i="${sel}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [sel]);
 
   function ir(href: string) {
     onClose();
     router.push(href);
   }
 
+  let ultimoTipo = "";
   return (
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          className="fixed inset-0 z-[60] flex items-start justify-center bg-black/50 px-4 pt-[14vh] backdrop-blur-sm"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.16 }}
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) onClose();
-          }}
-        >
+    <Portal>
+      <AnimatePresence>
+        {open && (
           <motion.div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Buscar ou comandar"
-            initial={{ opacity: 0, y: -10, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -6, scale: 0.98 }}
-            transition={{ type: "spring", stiffness: 520, damping: 38 }}
-            onAnimationStart={() => inputRef.current?.focus()}
-            className="w-full max-w-[560px] overflow-hidden rounded-2xl border border-white/[0.08] bg-panel shadow-[0_40px_120px_-30px_rgba(0,0,0,0.7)]"
+            className="fixed inset-0 z-[75] flex items-start justify-center bg-[var(--scrim)] px-3 pt-[9vh] backdrop-blur-[3px]"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) onClose();
+            }}
           >
-            <div className="flex items-center gap-3 border-b border-white/[0.06] px-4">
-              <Search className="h-4 w-4 shrink-0 text-zinc-500" />
-              <input
-                ref={inputRef}
-                autoFocus
-                value={q}
-                onChange={(e) => {
-                  setQ(e.target.value);
-                  setSel(0);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "ArrowDown") {
-                    e.preventDefault();
-                    setSel((v) => Math.min(v + 1, filtradas.length - 1));
-                  } else if (e.key === "ArrowUp") {
-                    e.preventDefault();
-                    setSel((v) => Math.max(v - 1, 0));
-                  } else if (e.key === "Enter" && filtradas[sel]) {
-                    ir(filtradas[sel].href);
-                  } else if (e.key === "Escape") {
-                    onClose();
-                  }
-                }}
-                placeholder="Ir para página ou ação…"
-                aria-label="Ir para página ou ação"
-                className="h-14 flex-1 bg-transparent text-[15px] text-white outline-none placeholder:text-zinc-600"
-              />
-              <kbd className="rounded-md border border-white/10 px-1.5 py-0.5 font-mono text-[10.5px] text-zinc-500">esc</kbd>
-            </div>
-            <ul className="max-h-[360px] overflow-y-auto p-2">
-              {filtradas.length === 0 && (
-                <li className="px-3 py-6 text-center text-[13px] text-zinc-500">Nada encontrado.</li>
-              )}
-              {filtradas.map((a, i) => (
-                <li key={a.href + a.label}>
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Buscar e comandar"
+              data-kr-overlay
+              initial={{ opacity: 0, y: -8, scale: 0.985 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -6, scale: 0.985 }}
+              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              className="w-full max-w-[660px] overflow-hidden rounded-[18px] bg-panel shadow-[var(--shadow-float)]"
+            >
+              <div className="flex items-center gap-3 border-b border-white/[0.07] px-[18px]">
+                <Search className="h-[18px] w-[18px] shrink-0 text-zinc-100" strokeWidth={2} />
+                <input
+                  ref={inputRef}
+                  autoFocus
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "ArrowDown") {
+                      e.preventDefault();
+                      setSel((v) => Math.min(v + 1, itens.length - 1));
+                    } else if (e.key === "ArrowUp") {
+                      e.preventDefault();
+                      setSel((v) => Math.max(v - 1, 0));
+                    } else if (e.key === "Enter" && itens[sel]) {
+                      e.preventDefault();
+                      ir(itens[sel].href);
+                    } else if (e.key === "Escape") {
+                      e.stopPropagation();
+                      onClose();
+                    } else if (e.key === "Tab") {
+                      e.preventDefault();
+                      const n = FILTROS.indexOf(filtro);
+                      setFiltro(FILTROS[(n + (e.shiftKey ? FILTROS.length - 1 : 1)) % FILTROS.length]);
+                    }
+                  }}
+                  placeholder="Buscar lead, cliente, proposta ou ação…"
+                  aria-label="Buscar"
+                  className="h-[58px] flex-1 bg-transparent text-[16px] text-white outline-none placeholder:text-zinc-600"
+                />
+                <Kbd>Esc</Kbd>
+              </div>
+              <div className="flex gap-1.5 overflow-x-auto border-b border-white/[0.07] px-3.5 py-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                {FILTROS.map((f) => (
                   <button
+                    key={f}
                     type="button"
-                    onMouseEnter={() => setSel(i)}
-                    onClick={() => ir(a.href)}
-                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13.5px] ${
-                      i === sel ? "bg-white/[0.06] text-white" : "text-zinc-300"
+                    onClick={() => setFiltro(f)}
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] ${
+                      filtro === f ? "bg-white font-semibold text-ink" : "border border-white/[0.1] text-zinc-400 hover:text-white"
                     }`}
                   >
-                    <a.icon className={`h-4 w-4 shrink-0 ${i === sel ? "text-volt" : "text-zinc-500"}`} strokeWidth={1.8} />
-                    <span className="flex-1">{a.label}</span>
-                    <span className="text-[11.5px] text-zinc-500">{a.group}</span>
+                    {f}
                   </button>
-                </li>
-              ))}
-            </ul>
+                ))}
+                {buscando && <span className="ml-auto self-center text-[11.5px] text-zinc-500">buscando…</span>}
+              </div>
+              <ul ref={listaRef} className="max-h-[min(420px,55vh)] overflow-y-auto py-1.5">
+                {itens.length === 0 && (
+                  <li className="px-4 py-8 text-center text-[13px] text-zinc-500">
+                    {termo.length >= 2 && buscando ? "Procurando…" : "Nada encontrado."}
+                  </li>
+                )}
+                {itens.map((a, i) => {
+                  const titulo = a.tipo !== ultimoTipo ? a.tipo : null;
+                  ultimoTipo = a.tipo;
+                  const on = i === sel;
+                  return (
+                    <li key={a.key}>
+                      {titulo && (
+                        <div className="px-4 pb-1 pt-2.5 font-mono text-[10.5px] uppercase tracking-[0.08em] text-zinc-500">{titulo}</div>
+                      )}
+                      <button
+                        type="button"
+                        data-i={i}
+                        onMouseMove={() => setSel(i)}
+                        onClick={() => ir(a.href)}
+                        className={`mx-1.5 flex w-[calc(100%-12px)] items-center gap-3 rounded-[10px] px-2.5 py-2 text-left ${on ? "bg-volt/[0.14]" : ""}`}
+                      >
+                        <span
+                          className={`flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-lg ${
+                            on ? "bg-white text-[#d1f64b] [html:not(.light)_&]:text-ink" : "bg-raised text-zinc-400"
+                          }`}
+                        >
+                          <a.icon className="h-[15px] w-[15px]" strokeWidth={1.9} />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className={`block truncate text-[14px] ${on ? "font-semibold text-white" : "font-medium text-zinc-200"}`}>{a.label}</span>
+                          {a.sub && <span className="block truncate text-[12px] text-zinc-500">{a.sub}</span>}
+                        </span>
+                        {on && <Kbd>↵</Kbd>}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="hidden gap-4 border-t border-white/[0.07] bg-sheet px-[18px] py-2.5 text-[12px] text-zinc-500 sm:flex">
+                <span><Kbd>↑</Kbd> <Kbd>↓</Kbd> navegar</span>
+                <span><Kbd>↵</Kbd> abrir</span>
+                <span><Kbd>Tab</Kbd> filtrar tipo</span>
+                <span className="ml-auto">
+                  Digite <b className="text-zinc-100">&gt;</b> para só ações
+                </span>
+              </div>
+            </motion.div>
           </motion.div>
-        </motion.div>
+        )}
+      </AnimatePresence>
+    </Portal>
+  );
+}
+
+/** Botão "Criar" com o menu de tudo que dá para criar. */
+function CriarMenu({ compacto = false }: { compacto?: boolean }) {
+  const [aberto, setAberto] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const pathname = usePathname();
+  useEffect(() => setAberto(false), [pathname]);
+  useEffect(() => {
+    if (!aberto) return;
+    function fora(e: MouseEvent) {
+      if (!ref.current?.contains(e.target as Node)) setAberto(false);
+    }
+    function esc(e: KeyboardEvent) {
+      if (e.key === "Escape") setAberto(false);
+    }
+    document.addEventListener("mousedown", fora);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", fora);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [aberto]);
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setAberto((v) => !v)}
+        aria-expanded={aberto}
+        aria-haspopup="menu"
+        className={compacto ? "flex h-9 w-9 items-center justify-center rounded-[10px] bg-white text-ink" : "kr-btn kr-btn-ink h-9 px-3.5"}
+        aria-label="Criar"
+      >
+        <Plus className="h-4 w-4" strokeWidth={2.4} />
+        {!compacto && (
+          <>
+            Criar
+            <ChevronDown className={`h-3.5 w-3.5 opacity-60 transition-transform ${aberto ? "rotate-180" : ""}`} />
+          </>
+        )}
+      </button>
+      <AnimatePresence>
+        {aberto && (
+          <motion.div
+            role="menu"
+            initial={{ opacity: 0, y: -4, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4, scale: 0.98 }}
+            transition={{ duration: 0.14 }}
+            className="absolute right-0 top-[calc(100%+8px)] z-50 w-[260px] origin-top-right overflow-hidden rounded-[14px] bg-panel p-1.5 shadow-[var(--shadow-float)]"
+          >
+            {CRIAR.map((c) => (
+              <Link
+                key={c.href}
+                href={c.href}
+                role="menuitem"
+                onClick={() => setAberto(false)}
+                className="flex items-center gap-3 rounded-[10px] px-2.5 py-2 hover:bg-raised"
+              >
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-raised text-zinc-300">
+                  <c.icon className="h-4 w-4" strokeWidth={1.8} />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-[13.5px] font-semibold text-white">{c.label}</span>
+                  <span className="block text-[11.5px] text-zinc-500">{c.desc}</span>
+                </span>
+              </Link>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function useMinuto(): number | null {
+  const [m, setM] = useState<number | null>(null);
+  useEffect(() => {
+    const tick = () => setM(Math.floor(Date.now() / 60_000));
+    tick();
+    const t = setInterval(tick, 15_000);
+    return () => clearInterval(t);
+  }, []);
+  return m;
+}
+
+/** Relógios de Brasília e Lisboa, discretos, na barra superior. */
+function Relogios() {
+  const m = useMinuto();
+  if (m === null) return null;
+  const h = (zona: string) =>
+    new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: zona }).format(new Date(m * 60_000));
+  return (
+    <div className="hidden items-center gap-3 font-mono text-[11.5px] text-zinc-500 xl:flex" aria-label="Relógios">
+      <span>
+        BSB <span className="text-zinc-200">{h("America/Sao_Paulo")}</span>
+      </span>
+      <span>
+        LIS <span className="text-zinc-200">{h("Europe/Lisbon")}</span>
+      </span>
+    </div>
+  );
+}
+
+function NavLink({ item, ativo, badge }: { item: NavItem; ativo: boolean; badge?: number }) {
+  return (
+    <Link
+      href={item.href}
+      aria-current={ativo ? "page" : undefined}
+      className={`group relative flex h-10 items-center gap-3 rounded-[10px] px-3 text-[14px] ${
+        ativo ? "font-semibold text-white" : "font-medium text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
+      }`}
+    >
+      {ativo && (
+        <motion.span
+          layoutId="nav-pill"
+          className="absolute inset-0 rounded-[10px] bg-panel shadow-[0_1px_2px_rgb(15_16_12/0.08),inset_0_0_0_1px_color-mix(in_oklab,var(--color-white)_9%,transparent)]"
+          transition={{ type: "spring", stiffness: 460, damping: 36 }}
+        />
       )}
-    </AnimatePresence>
+      <item.icon className={`relative h-[17px] w-[17px] shrink-0 ${ativo ? "text-white" : "text-zinc-500 group-hover:text-zinc-300"}`} strokeWidth={1.8} />
+      <span className="relative truncate">{item.label}</span>
+      {ativo && <span className="relative ml-auto h-1.5 w-1.5 rounded-full bg-[#d1f64b] ring-1 ring-[#0f100c]/20" aria-hidden />}
+      {!!badge && (
+        <span
+          className={`relative ${ativo ? "ml-2" : "ml-auto"} flex h-[19px] min-w-[19px] items-center justify-center rounded-full bg-[#d1f64b] px-1.5 font-mono text-[10.5px] font-medium tabular-nums text-[#0f100c]`}
+        >
+          {badge > 99 ? "99+" : badge}
+        </span>
+      )}
+    </Link>
+  );
+}
+
+/** Abas das seções que juntam várias páginas (Prospectar, Pipeline, Propostas, Ajustes). */
+function SectionTabs({ secao, pathname }: { secao: NavItem | null; pathname: string }) {
+  const abas = secao ? ABAS[secao.label] : undefined;
+  const atual = abaAtual(secao, pathname);
+  if (!abas || !atual) return null;
+  return (
+    <nav aria-label={`Seções de ${secao!.label}`} className="-mx-1 mb-5 flex gap-1 overflow-x-auto border-b border-white/[0.08] px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {abas.map((a) => {
+        const on = a.href === atual.href;
+        return (
+          <Link
+            key={a.href}
+            href={a.href}
+            aria-current={on ? "page" : undefined}
+            className={`relative shrink-0 px-2.5 pb-2.5 pt-1 text-[14px] ${on ? "font-semibold text-white" : "text-zinc-500 hover:text-zinc-200"}`}
+          >
+            {a.label}
+            {on && (
+              <motion.span
+                layoutId={`aba-${secao!.label}`}
+                className="absolute inset-x-1.5 -bottom-px h-[2px] rounded-full bg-white"
+                transition={{ type: "spring", stiffness: 500, damping: 40 }}
+              />
+            )}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }
 
@@ -357,6 +596,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [menuAberto, setMenuAberto] = useState(false);
   const [paletaAberta, setPaletaAberta] = useState(false);
 
+  useEffect(() => setMenuAberto(false), [pathname]);
+
   // ⌘K / Ctrl+K abre a paleta de comandos em qualquer página interna.
   useEffect(() => {
     if (publica) return;
@@ -370,313 +611,237 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [publica]);
 
-  // Ordem compartilhada entre aparelhos: vem do banco, não do localStorage.
-  const [ordemSalva, setOrdemSalva] = useState<string[] | null>(null);
-  useEffect(() => {
-    if (publica) return;
-    lerOrdemNavSalva().then(setOrdemSalva);
-  }, [publica]);
-
   // Omnichannel desligado em Configurações some do menu.
-  const grupos = useMemo(
-    () =>
-      NAV_GROUPS.map((g) => ({
-        label: g.label,
-        items: ordenarNav(
-          waEnabled ? g.items : g.items.filter((i) => i.href !== "/conversas"),
-          ordemSalva,
-        ),
-      })).filter((g) => g.items.length > 0),
-    [waEnabled, ordemSalva],
-  );
-  const navItemsOrdenados = useMemo(() => grupos.flatMap((g) => g.items), [grupos]);
-
-  // Segura e arrasta para reordenar dentro do grupo. Grava no banco só
-  // depois de um instante parado, para não disparar um PUT por posição.
-  const salvarOrdemTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  function aoReordenar(grupo: string, novaOrdem: NavItem[]) {
-    const hrefs = grupos.flatMap((g) => (g.label === grupo ? novaOrdem : g.items)).map((i) => i.href);
-    setOrdemSalva(hrefs);
-    if (salvarOrdemTimer.current) clearTimeout(salvarOrdemTimer.current);
-    salvarOrdemTimer.current = setTimeout(() => {
-      fetch("/api/settings/nav-order", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ order: hrefs }),
-      }).catch(() => {
-        /* falhou salvar — a ordem local já mudou, só não persiste dessa vez */
-      });
-    }, 500);
-  }
+  const nav = useMemo(() => (waEnabled ? NAV : NAV.filter((i) => i.href !== "/conversas")), [waEnabled]);
 
   if (AUTH_PATHS.some((p) => pathname.startsWith(p)) || publica) {
-    return <>{children}</>;
+    return <OverlayProvider>{children}</OverlayProvider>;
   }
 
   const forceBanner = me?.mustChangePassword;
-  const atual = paginaAtual(pathname);
-  const configAtiva = pathname.startsWith("/configuracoes");
+  const secao = secaoAtual(pathname);
+  const aba = abaAtual(secao, pathname);
+  const ativo = (n: NavItem) => secao?.href === n.href;
+  const barraCelular = [NAV[0], NAV[2], null, NAV[5], NAV[6]];
 
   return (
-    <div className="min-h-screen">
-      <CommandPalette open={paletaAberta} onClose={() => setPaletaAberta(false)} />
+    <OverlayProvider>
+      <div className="min-h-screen">
+        <CommandPalette open={paletaAberta} onClose={() => setPaletaAberta(false)} />
 
-      {/* Sidebar (desktop) */}
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[248px] flex-col border-r border-white/[0.06] bg-ink lg:flex">
-        <div className="px-3.5 pb-4 pt-5">
-          <Wordmark />
+        {/* Barra lateral (computador) */}
+        <aside className="fixed inset-y-0 left-0 z-40 hidden w-[232px] flex-col border-r border-white/[0.08] bg-sheet lg:flex">
+          <div className="px-4 pb-5 pt-[22px]">
+            <Link href="/" className="flex items-center gap-2.5 px-1.5" aria-label="kreativ.ae — início">
+              <LogoKreativ className="h-[20px] w-auto text-white" />
+              <span className="ml-auto rounded-md border border-white/10 px-1.5 py-0.5 font-mono text-[10px] text-zinc-500">OS</span>
+            </Link>
+          </div>
+          <nav aria-label="Menu principal" className="flex-1 space-y-0.5 overflow-y-auto px-3">
+            {nav.map((item) => (
+              <NavLink key={item.href} item={item} ativo={ativo(item)} badge={item.href === "/conversas" ? unread : 0} />
+            ))}
+          </nav>
+          <div className="space-y-1 border-t border-white/[0.08] px-3 py-3">
+            <NavLink item={AJUSTES} ativo={ativo(AJUSTES)} />
+            <ThemeToggle />
+            <UserBlock me={me} />
+          </div>
+        </aside>
+
+        {/* Topo (celular) */}
+        <header className="app-header-mobile fixed inset-x-0 top-0 z-40 flex items-center gap-2 border-b border-white/[0.08] bg-ink/90 px-4 backdrop-blur-xl lg:hidden">
+          <Link href="/" aria-label="Início" className="shrink-0">
+            <LogoKreativ markOnly className="h-7 w-auto text-white" />
+          </Link>
+          <div className="min-w-0 flex-1 truncate pl-1 text-[14px] font-semibold text-white">
+            {secao?.label ?? "kreativ.ae"}
+            {aba && <span className="font-normal text-zinc-500"> · {aba.label}</span>}
+          </div>
           <button
             type="button"
             onClick={() => setPaletaAberta(true)}
-            className="mt-5 flex h-10 w-full items-center gap-2.5 rounded-[10px] border border-white/[0.08] bg-panel px-3 text-[13px] text-zinc-500 hover:border-white/[0.14] hover:text-zinc-300"
+            aria-label="Buscar"
+            className="flex h-9 w-9 items-center justify-center rounded-[10px] border border-white/[0.1] bg-panel text-zinc-300"
           >
-            <Search className="h-[15px] w-[15px]" strokeWidth={1.8} />
-            Buscar ou comandar
-            <kbd className="ml-auto font-mono text-[11px] text-zinc-500">⌘K</kbd>
+            <Search className="h-4 w-4" />
           </button>
-        </div>
-
-        <nav aria-label="Menu principal" className="flex-1 space-y-4 overflow-y-auto px-3.5 pb-4">
-          {grupos.map((g) => (
-            <div key={g.label}>
-              <div className="px-2.5 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-zinc-500">
-                {g.label}
-              </div>
-              <Reorder.Group
-                as="div"
-                axis="y"
-                values={g.items}
-                onReorder={(nova) => aoReordenar(g.label, nova)}
-                className="space-y-0.5"
-              >
-                {g.items.map((item) => {
-                  const active = itemAtivo(item.href, pathname);
-                  const showBadge = item.href === "/conversas" && unread > 0;
-                  return (
-                    <Reorder.Item
-                      key={item.href}
-                      value={item}
-                      as="div"
-                      style={{ touchAction: "none" }}
-                      whileDrag={{
-                        scale: 1.03,
-                        zIndex: 10,
-                        backgroundColor: "var(--color-panel)",
-                        boxShadow: "0 10px 28px rgba(0,0,0,0.35)",
-                        cursor: "grabbing",
-                      }}
-                      className={`group relative flex cursor-grab items-center rounded-[9px] active:cursor-grabbing ${
-                        active ? "text-white" : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
-                      }`}
-                    >
-                      {active && (
-                        <motion.span
-                          layoutId="nav-pill"
-                          className="absolute inset-0 rounded-[9px] bg-volt/[0.08] shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--color-volt)_22%,transparent)]"
-                          transition={{ type: "spring", stiffness: 460, damping: 36 }}
-                        />
-                      )}
-                      <Link
-                        href={item.href}
-                        draggable={false}
-                        onDragStart={(e) => e.preventDefault()}
-                        className={`relative flex h-9 min-w-0 flex-1 select-none items-center gap-[11px] px-2.5 text-[13.5px] ${
-                          active ? "font-semibold" : "font-medium"
-                        }`}
-                      >
-                        <item.icon
-                          className={`h-4 w-4 shrink-0 transition-colors ${active ? "text-volt" : "text-zinc-500 group-hover:text-zinc-300"}`}
-                          strokeWidth={1.7}
-                        />
-                        <span className="truncate">{item.label}</span>
-                        {showBadge && (
-                          <span
-                            className={`ml-auto flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full px-1.5 font-mono text-[10.5px] tabular-nums ${
-                              active ? "bg-volt text-onvolt" : "bg-white/[0.07] text-zinc-300"
-                            }`}
-                          >
-                            {unread > 99 ? "99+" : unread}
-                          </span>
-                        )}
-                      </Link>
-                    </Reorder.Item>
-                  );
-                })}
-              </Reorder.Group>
-            </div>
-          ))}
-          <Link
-            href="/configuracoes"
-            className={`relative -mt-3.5 flex h-9 items-center gap-[11px] rounded-[9px] px-2.5 text-[13.5px] ${
-              configAtiva ? "font-semibold text-white" : "font-medium text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
-            }`}
-          >
-            {configAtiva && (
-              <motion.span
-                layoutId="nav-pill"
-                className="absolute inset-0 rounded-[9px] bg-volt/[0.08] shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--color-volt)_22%,transparent)]"
-                transition={{ type: "spring", stiffness: 460, damping: 36 }}
-              />
-            )}
-            <Settings2 className={`relative h-4 w-4 ${configAtiva ? "text-volt" : "text-zinc-500"}`} strokeWidth={1.7} />
-            <span className="relative">Configurações</span>
-          </Link>
-        </nav>
-
-        <div className="space-y-2 border-t border-white/[0.06] px-3.5 py-3">
-          <div className="rounded-xl border border-white/[0.06] bg-panel px-1 py-1">
-            <WorldClock />
-          </div>
-          <ThemeToggle />
-          <UserBlock me={me} />
-        </div>
-      </aside>
-
-      {/* Mobile top bar */}
-      {/* fixed, nao sticky: sticky depende de nenhum ancestral ter overflow,
-          e qualquer overflow futuro o quebraria em silencio. */}
-      <header className="app-header-mobile fixed inset-x-0 top-0 z-40 flex items-center justify-between gap-2 border-b border-white/[0.07] bg-ink/90 px-4 backdrop-blur-xl lg:hidden">
-        <Link href="/" aria-label="Início" className="shrink-0">
-          <LogoKreativ markOnly className="h-7 w-auto text-white" />
-        </Link>
-        <nav className="flex min-w-0 items-center gap-0.5 overflow-x-auto">
-          {navItemsOrdenados.map((item) => {
-            const active = itemAtivo(item.href, pathname);
-            const showBadge = item.href === "/conversas" && unread > 0;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-label={item.label}
-                className={`relative shrink-0 rounded-lg p-2 ${active ? "bg-volt/10 text-volt" : "text-zinc-500"}`}
-              >
-                <item.icon className="h-[18px] w-[18px]" />
-                {showBadge && <span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-volt" />}
-              </Link>
-            );
-          })}
           <button
             type="button"
             onClick={() => setMenuAberto((v) => !v)}
             aria-expanded={menuAberto}
-            aria-label="Conta e preferências"
-            className={`ml-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[12px] font-bold ${
-              menuAberto ? "bg-volt text-onvolt" : "bg-volt/[0.12] text-volt"
-            }`}
+            aria-label="Menu"
+            className="flex h-9 w-9 items-center justify-center rounded-[10px] border border-white/[0.1] bg-panel text-zinc-300"
           >
-            {me ? me.name.slice(0, 1).toUpperCase() : <UserRound className="h-4 w-4" />}
+            <Menu className="h-4 w-4" />
           </button>
-        </nav>
-      </header>
+        </header>
 
-      {/* Conta, tema e relógios no celular. */}
-      <AnimatePresence>
-        {menuAberto && (
-          <>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setMenuAberto(false)}
-              className="fixed inset-0 z-30 bg-black/50 lg:hidden"
-            />
-            <motion.div
-              initial={{ opacity: 0, y: -12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -12 }}
-              transition={{ type: "spring", stiffness: 480, damping: 38 }}
-              className="app-menu-mobile fixed inset-x-0 z-40 space-y-1 border-b border-white/[0.08] bg-ink px-3 pb-4 pt-2 shadow-2xl lg:hidden"
-            >
-              {me && (
-                <Link
-                  href="/conta"
+        {/* Menu completo no celular: folha que sobe de baixo. */}
+        <Portal>
+          <AnimatePresence>
+            {menuAberto && (
+              <>
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
                   onClick={() => setMenuAberto(false)}
-                  className="group mb-2 flex items-center gap-3 rounded-xl px-3.5 py-2"
+                  className="fixed inset-0 z-[60] bg-[var(--scrim)] lg:hidden"
+                />
+                <motion.div
+                  initial={{ y: "100%" }}
+                  animate={{ y: 0 }}
+                  exit={{ y: "100%" }}
+                  transition={{ type: "spring", stiffness: 420, damping: 40 }}
+                  className="fixed inset-x-0 bottom-0 z-[61] max-h-[88dvh] overflow-y-auto rounded-t-[24px] bg-sheet px-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2.5 lg:hidden"
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-[13.5px] font-bold text-zinc-100">{me.name}</div>
-                    <div className="truncate text-[11.5px] text-zinc-500">{me.email}</div>
+                  <div className="mx-auto mb-3 h-[5px] w-10 rounded-full bg-white/20" />
+                  <div className="space-y-0.5">
+                    {[...nav, AJUSTES].map((item) => (
+                      <NavLink key={item.href} item={item} ativo={ativo(item)} badge={item.href === "/conversas" ? unread : 0} />
+                    ))}
                   </div>
-                  <UserRound className="h-4 w-4 shrink-0 text-zinc-600 group-hover:text-volt" />
-                </Link>
-              )}
-              <Link
-                href="/configuracoes"
-                onClick={() => setMenuAberto(false)}
-                className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13.5px] font-medium text-zinc-300"
-              >
-                <Settings2 className="h-4 w-4 text-zinc-600" strokeWidth={2} />
-                Configurações
-              </Link>
-              <ThemeToggle />
-              <WorldClock />
-              <button
-                type="button"
-                onClick={doLogout}
-                className="mt-1 flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13.5px] font-semibold text-rose-300"
-              >
-                <LogOut className="h-4 w-4" />
-                Sair da conta
-              </button>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
-
-      <div className="app-content-offset relative lg:pl-[248px]">
-        {/* Topo (desktop): caminho da página e atalhos. */}
-        <div className="sticky top-0 z-30 hidden h-[60px] items-center gap-3 border-b border-white/[0.06] bg-ink/80 px-8 backdrop-blur-xl lg:flex">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={atual ? `${atual.group}/${atual.label}` : pathname}
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-              className="text-[13px] text-zinc-500"
-            >
-              {atual ? (
-                <>
-                  {atual.group}
-                  <span className="mx-2 text-zinc-700">/</span>
-                  <span className="text-zinc-200">{atual.label}</span>
-                </>
-              ) : (
-                <span className="text-zinc-200">kreativ.ae</span>
-              )}
-            </motion.div>
+                  <div className="mt-3 space-y-1 border-t border-white/[0.08] pt-3">
+                    <ThemeToggle />
+                    <UserBlock me={me} />
+                  </div>
+                </motion.div>
+              </>
+            )}
           </AnimatePresence>
-          <button
-            type="button"
-            onClick={() => setPaletaAberta(true)}
-            className="ml-auto flex h-9 items-center gap-2 rounded-full border border-white/10 px-3.5 text-[12.5px] text-zinc-400 hover:border-white/20 hover:text-zinc-100"
-          >
-            <Search className="h-3.5 w-3.5" />
-            Ir para…
-            <kbd className="font-mono text-[10.5px] text-zinc-500">⌘K</kbd>
-          </button>
-        </div>
-        {forceBanner && (
-          <div className="flex items-center gap-2.5 border-b border-amber-300/25 bg-amber-300/[0.08] px-4 py-2.5 text-[12.5px] text-amber-200">
-            <ShieldAlert className="h-4 w-4 shrink-0 text-amber-300" />
-            Defina uma nova senha em Conta para continuar usando o sistema.
+        </Portal>
+
+        {/* Barra de baixo (celular) com o "+" no centro. */}
+        <nav
+          aria-label="Atalhos"
+          className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-white/[0.08] bg-ink/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-xl lg:hidden"
+        >
+          {barraCelular.map((item, i) =>
+            item ? (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`relative flex flex-col items-center gap-0.5 rounded-xl py-1 text-[11px] ${ativo(item) ? "font-semibold text-white" : "text-zinc-500"}`}
+              >
+                <item.icon className="h-[21px] w-[21px]" strokeWidth={ativo(item) ? 2.1 : 1.7} />
+                {item.label}
+                {item.href === "/conversas" && unread > 0 && (
+                  <span className="absolute right-[22%] top-0.5 h-2 w-2 rounded-full bg-[#d1f64b] ring-2 ring-ink" />
+                )}
+              </Link>
+            ) : (
+              <div key={i} className="flex items-start justify-center">
+                <BotaoCriarCelular />
+              </div>
+            ),
+          )}
+        </nav>
+
+        <div className="app-content-offset relative pb-20 lg:pb-0 lg:pl-[232px]">
+          {/* Topo (computador): caminho, busca, relógios e Criar. */}
+          <div className="sticky top-0 z-30 hidden h-16 items-center gap-4 border-b border-white/[0.08] bg-ink/85 px-8 backdrop-blur-xl lg:flex">
+            <div className="flex min-w-0 items-center text-[13.5px] text-zinc-500">
+              <span className={aba ? "" : "font-semibold text-white"}>{secao?.label ?? "kreativ.ae"}</span>
+              {aba && (
+                <>
+                  <span className="mx-2 text-zinc-700">/</span>
+                  <span className="font-semibold text-white">{aba.label}</span>
+                </>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setPaletaAberta(true)}
+              className="ml-auto flex h-9 w-full max-w-[340px] items-center gap-2.5 rounded-[10px] border border-white/[0.1] bg-panel px-3 text-[13px] text-zinc-500 hover:border-white/20 hover:text-zinc-300"
+            >
+              <Search className="h-[15px] w-[15px]" strokeWidth={1.9} />
+              Buscar lead, cliente, proposta…
+              <span className="ml-auto">
+                <Kbd>⌘K</Kbd>
+              </span>
+            </button>
+            <Relogios />
+            <CriarMenu />
           </div>
-        )}
-        <main className="mx-auto w-full max-w-[2200px] px-4 pb-16 pt-6 md:px-6 md:pt-7 xl:px-8">
-          {/* Troca de página: o conteúdo novo entra subindo (sem filter: um filter,
-              mesmo blur(0), prende modais "fixed" dentro desta caixa),
-              e os blocos de primeiro nível aparecem em cascata (.page-rise). */}
-          <motion.div
-            key={pathname}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
-            className="page-rise"
-          >
-            {children}
-          </motion.div>
-        </main>
+          {forceBanner && (
+            <div className="flex items-center gap-2.5 border-b border-amber-300/25 bg-amber-300/[0.08] px-4 py-2.5 text-[12.5px] text-amber-200">
+              <ShieldAlert className="h-4 w-4 shrink-0 text-amber-300" />
+              Defina uma nova senha em Conta para continuar usando o sistema.
+            </div>
+          )}
+          <main className="mx-auto w-full max-w-[2200px] px-4 pb-16 pt-5 md:px-6 md:pt-7 xl:px-9">
+            <SectionTabs secao={secao} pathname={pathname} />
+            {/* Sem filter na troca de página: um filter prende modais "fixed". */}
+            <motion.div
+              key={pathname}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+              className="page-rise"
+            >
+              {children}
+            </motion.div>
+          </main>
+        </div>
       </div>
-    </div>
+    </OverlayProvider>
+  );
+}
+
+/** "+" central da barra do celular: abre a folha com tudo que dá para criar. */
+function BotaoCriarCelular() {
+  const [aberto, setAberto] = useState(false);
+  const pathname = usePathname();
+  useEffect(() => setAberto(false), [pathname]);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setAberto(true)}
+        aria-label="Criar"
+        className="-mt-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#d1f64b] text-[#0f100c] shadow-[0_10px_24px_-8px_rgb(15_16_12/0.5)]"
+      >
+        <Plus className="h-6 w-6" strokeWidth={2.4} />
+      </button>
+      <Portal>
+        <AnimatePresence>
+          {aberto && (
+            <>
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setAberto(false)}
+                className="fixed inset-0 z-[60] bg-[var(--scrim)]"
+              />
+              <motion.div
+                role="menu"
+                initial={{ y: "100%" }}
+                animate={{ y: 0 }}
+                exit={{ y: "100%" }}
+                transition={{ type: "spring", stiffness: 420, damping: 40 }}
+                className="fixed inset-x-0 bottom-0 z-[61] rounded-t-[24px] bg-sheet px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2.5"
+              >
+                <div className="mx-auto mb-3 h-[5px] w-10 rounded-full bg-white/20" />
+                <h2 className="mb-2 px-1 font-serif text-[28px] leading-none text-white">Criar</h2>
+                {CRIAR.map((c) => (
+                  <Link key={c.href} href={c.href} role="menuitem" className="flex min-h-[52px] items-center gap-3 rounded-xl px-1">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-panel text-zinc-200 ring-1 ring-white/[0.08]">
+                      <c.icon className="h-[18px] w-[18px]" strokeWidth={1.8} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[15px] font-semibold text-white">{c.label}</span>
+                      <span className="block text-[12.5px] text-zinc-500">{c.desc}</span>
+                    </span>
+                    <ArrowRight className="h-4 w-4 text-zinc-600" />
+                  </Link>
+                ))}
+              </motion.div>
+            </>
+          )}
+        </AnimatePresence>
+      </Portal>
+    </>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm, useToast } from "@/components/ui/overlay";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
@@ -192,6 +193,8 @@ function edicaoVazia(c: Candidate): Edits {
 }
 
 export default function BuscadorPage() {
+  const confirmar = useConfirm();
+  const avisar = useToast();
   const [modo, setModo] = useState<Modo>("nome");
   const [country, setCountry] = useState<"BR" | "PT">("BR");
   const [city, setCity] = useState("");
@@ -395,12 +398,12 @@ export default function BuscadorPage() {
       if (!res.ok) throw new Error();
     } catch {
       setHistorico(anterior);
-      alert("Não foi possível remover do histórico — tente de novo.");
+      avisar({ tone: "erro", message: "Não foi possível remover do histórico — tente de novo." });
     }
   }
 
   async function limparHistoricoTudo() {
-    if (!confirm("Limpar todo o histórico de buscas? Não dá pra desfazer.")) return;
+    if (!(await confirmar({ title: "Limpar todo o histórico de buscas?", body: "Os leads já salvos continuam no pipeline. Não dá para desfazer.", confirmLabel: "Limpar histórico" }))) return;
     const anterior = historico;
     setHistorico([]);
     setServidoDoCache(null);
@@ -409,7 +412,7 @@ export default function BuscadorPage() {
       if (!res.ok) throw new Error();
     } catch {
       setHistorico(anterior);
-      alert("Não foi possível limpar o histórico — tente de novo.");
+      avisar({ tone: "erro", message: "Não foi possível limpar o histórico — tente de novo." });
     }
   }
 
@@ -546,7 +549,7 @@ export default function BuscadorPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-display text-[30px] font-semibold leading-[1.05] tracking-[-0.035em] text-white md:text-[34px]">
+          <h1 className="font-serif text-[40px] font-normal leading-[0.95] tracking-[-0.02em] text-white md:text-[48px]">
             Buscador
           </h1>
           <p className="mt-2 max-w-2xl text-[14.5px] text-zinc-400">

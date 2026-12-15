@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/overlay";
 import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import {
@@ -306,6 +307,7 @@ const PLAIN_FIELDS = [
 ];
 
 export default function ConfiguracoesPage() {
+  const confirmar = useConfirm();
   const [meta, setMeta] = useState<SettingsMeta>({});
   const [values, setValues] = useState<Record<string, string>>({
     google_places_key: "",
@@ -385,9 +387,11 @@ export default function ConfiguracoesPage() {
     const nome =
       which === "places" ? "do Google Places" : which === "serper" ? "das buscas no Google (Serper)" : "da IA";
     if (
-      !window.confirm(
-        `Zerar o custo acumulado ${nome}? A contagem recomeça do zero. Isso não mexe na fatura real.`,
-      )
+      !(await confirmar({
+        title: `Zerar o custo acumulado ${nome}?`,
+        body: "A contagem recomeça do zero. Isso não mexe na fatura real.",
+        confirmLabel: "Zerar custo",
+      }))
     )
       return;
     setZerandoCusto(which);
@@ -552,7 +556,7 @@ export default function ConfiguracoesPage() {
       <DebugFab visible={isOwner && panelEnabled} />
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-[30px] font-semibold leading-[1.05] tracking-[-0.035em] text-white md:text-[34px]">
+          <h1 className="font-serif text-[40px] font-normal leading-[0.95] tracking-[-0.02em] text-white md:text-[48px]">
             Configurações
           </h1>
           <p className="mt-2 max-w-2xl text-[14.5px] text-zinc-400">
@@ -1483,6 +1487,7 @@ function slugInstancia(v: string): string {
  * A URL e a API key do servidor ficam nos campos globais acima.
  */
 function WaAccountsManager() {
+  const confirmar = useConfirm();
   const [contas, setContas] = useState<WaAccountApi[] | null>(null);
   const [editando, setEditando] = useState<string | "novo" | null>(null);
   const [form, setForm] = useState(FORM_VAZIO);
@@ -1595,7 +1600,7 @@ function WaAccountsManager() {
   }
 
   async function desconectar(id: string) {
-    if (!window.confirm("Desconectar o celular deste número? Pra voltar, é só ler o QR code de novo."))
+    if (!(await confirmar({ title: "Desconectar o celular deste número?", body: "Para voltar, é só ler o QR code de novo.", confirmLabel: "Desconectar" })))
       return;
     await fetch(`/api/wa-accounts/${id}/connect`, {
       method: "POST",
@@ -1606,7 +1611,7 @@ function WaAccountsManager() {
   }
 
   async function remover(id: string) {
-    if (!window.confirm("Remover este número daqui? A instância continua na Evolution e as conversas já recebidas ficam salvas, mas não será mais possível responder por ele."))
+    if (!(await confirmar({ title: "Remover este número?", body: "A instância continua na Evolution e as conversas recebidas ficam salvas, mas não dá mais para responder por ele.", confirmLabel: "Remover número" })))
       return;
     await fetch(`/api/wa-accounts/${id}`, { method: "DELETE" });
     await carregar();

@@ -1,5 +1,6 @@
 "use client";
 
+import { Portal, useConfirm } from "./ui/overlay";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
@@ -168,6 +169,7 @@ export function ClientDrawer({
   /** Ficha ao lado da lista (telas largas), em vez de painel por cima. */
   inline?: boolean;
 }) {
+  const confirmar = useConfirm();
   const novo = clientId === null;
   const [cliente, setCliente] = useState<Client | null>(null);
   const [contatos, setContatos] = useState<ClientContact[]>([]);
@@ -248,7 +250,7 @@ export function ClientDrawer({
 
   async function excluir() {
     if (!cliente) return;
-    if (!window.confirm(`Excluir o cliente "${cliente.name}" e os contatos dele? O lead de origem continua no radar.`))
+    if (!(await confirmar({ title: `Excluir o cliente "${cliente.name}"?`, body: "Os contatos dele também são apagados. O lead de origem continua no pipeline.", confirmLabel: "Excluir cliente" })))
       return;
     const res = await fetch(`/api/clients/${cliente.id}`, { method: "DELETE" });
     if (res.ok) onDeleted(cliente.id);
@@ -300,7 +302,7 @@ export function ClientDrawer({
   }
 
   async function removerContato(id: string) {
-    if (!cliente || !window.confirm("Remover este contato?")) return;
+    if (!cliente || !(await confirmar({ title: "Remover este contato?", confirmLabel: "Remover contato" }))) return;
     await fetch(`/api/clients/${cliente.id}/contacts/${id}`, { method: "DELETE" });
     await carregar();
     onSaved({ ...cliente, contactCount: Math.max(0, contatos.length - 1) });
@@ -313,7 +315,7 @@ export function ClientDrawer({
         .join(", ")
     : "";
 
-  return (
+  const conteudo = (
     <>
       {!inline && (
         <motion.div
@@ -321,18 +323,18 @@ export function ClientDrawer({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
-          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm"
+          className="fixed inset-0 z-[70] bg-[var(--scrim)] backdrop-blur-[3px]"
         />
       )}
       <motion.aside
-        initial={inline ? { opacity: 0, x: 16 } : { x: "100%" }}
-        animate={inline ? { opacity: 1, x: 0 } : { x: 0 }}
-        exit={inline ? { opacity: 0, x: 16 } : { x: "100%" }}
-        transition={inline ? { duration: 0.32, ease: [0.22, 1, 0.36, 1] } : { type: "spring", stiffness: 380, damping: 38 }}
+        initial={inline ? { opacity: 0, x: 16 } : { opacity: 0, x: 24 }}
+        animate={{ opacity: 1, x: 0 }}
+        exit={inline ? { opacity: 0, x: 16 } : { opacity: 0, x: 24 }}
+        transition={{ duration: inline ? 0.32 : 0.22, ease: [0.22, 1, 0.36, 1] }}
         className={
           inline
             ? "sticky top-[76px] flex max-h-[calc(100vh-6rem)] w-full flex-col overflow-hidden rounded-2xl border border-white/[0.07] bg-panel"
-            : "fixed inset-y-0 right-0 z-50 flex w-full max-w-lg flex-col border-l border-white/[0.08] bg-panel shadow-2xl"
+            : "kr-sheet fixed z-[71] flex flex-col bg-sheet"
         }
       >
         <div className="border-b border-white/[0.07] p-5 md:p-6">
@@ -759,4 +761,5 @@ export function ClientDrawer({
       </motion.aside>
     </>
   );
+  return inline ? conteudo : <Portal>{conteudo}</Portal>;
 }

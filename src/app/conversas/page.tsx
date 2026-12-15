@@ -1,5 +1,6 @@
 "use client";
 
+import { Lightbox, useConfirm, useToast, type LightboxImage } from "@/components/ui/overlay";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
@@ -143,6 +144,8 @@ function displayPhone(digits: string): string {
 }
 
 export default function ConversasPage() {
+  const confirmar = useConfirm();
+  const avisar = useToast();
   const [waConfigured, setWaConfigured] = useState<boolean | null>(null);
   const [waEnabled, setWaEnabled] = useState(true);
   const [waAccountsCount, setWaAccountsCount] = useState(0);
@@ -152,6 +155,8 @@ export default function ConversasPage() {
   const [convos, setConvos] = useState<ConversationRow[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [thread, setThread] = useState<ThreadMessage[]>([]);
+  // Lightbox das fotos da conversa (índice em imagensThread; null = fechado).
+  const [foto, setFoto] = useState<number | null>(null);
   // Mensagem nossa com os detalhes de entrega abertos (clique nos tiques).
   const [infoAberta, setInfoAberta] = useState<string | null>(null);
   const [lead, setLead] = useState<LeadDetail | null>(null);
@@ -228,6 +233,13 @@ export default function ConversasPage() {
   }, [thread.length]);
 
   const active = convos.find((c) => c.id === activeId) ?? null;
+  const imagensThread: LightboxImage[] = thread
+    .filter((m) => m.type === "image" && m.mediaUrl)
+    .map((m) => ({
+      src: m.mediaUrl as string,
+      alt: m.body || "Imagem",
+      caption: `${m.direction === "out" ? "Enviada por você" : `Recebida de ${active?.leadCompany ?? active?.contactName ?? "contato"}`} · ${new Date(m.createdAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}`,
+    }));
 
   async function send() {
     if (!activeId || !composer.trim() || sending) return;
@@ -288,6 +300,16 @@ export default function ConversasPage() {
     } finally {
       setUploadingFile(false);
     }
+  }
+
+  async function pedirExclusaoConversa() {
+    const ok = await confirmar({
+      title: `Excluir a conversa com ${active?.leadCompany ?? active?.contactName ?? "este contato"}?`,
+      body: "Remove a conversa e todas as mensagens do banco. O lead continua no pipeline. Não dá para desfazer.",
+      details: [["Mensagens carregadas", String(thread.length)]],
+      confirmLabel: "Excluir conversa",
+    });
+    if (ok === true) await excluirConversa();
   }
 
   async function excluirConversa() {
@@ -377,11 +399,21 @@ export default function ConversasPage() {
   }
 
   async function excluirLeadAberto(id: string) {
-    if (!window.confirm("Excluir este lead permanentemente?")) return;
+    const r = await confirmar({
+      title: "Excluir este lead?",
+      body: "Apaga o lead, a conversa e as anotações ligadas a ele. Não dá para desfazer.",
+      confirmLabel: "Excluir lead",
+      alt: "Marcar como descartado",
+    });
+    if (r === "alt") {
+      await atualizarLeadAberto(id, { status: "lost" });
+      return;
+    }
+    if (!r) return;
     const res = await fetch(`/api/leads/${id}`, { method: "DELETE" });
     const json = (await res.json().catch(() => null)) as { ok: boolean; error?: string } | null;
     if (!res.ok || !json?.ok) {
-      window.alert(json?.error ?? "Não foi possível excluir o lead.");
+      avisar({ tone: "erro", message: json?.error ?? "Não foi possível excluir o lead." });
       return;
     }
     setOpenLeadId(null);
@@ -438,7 +470,7 @@ export default function ConversasPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="font-display text-[30px] font-semibold leading-[1.05] tracking-[-0.035em] text-white md:text-[34px]">
+        <h1 className="font-serif text-[40px] font-normal leading-[0.95] tracking-[-0.02em] text-white md:text-[48px]">
           Conversas
         </h1>
         <p className="mt-2 text-[14.5px] text-zinc-400">
@@ -566,7 +598,7 @@ export default function ConversasPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setConfirmDelete(true)}
+                  onClick={pedirExclusaoConversa}
                   className="rounded-lg border border-white/[0.08] p-1.5 text-zinc-400 hover:border-rose-400/30 hover:text-rose-400"
                   aria-label="Excluir conversa"
                   title="Excluir conversa"
@@ -725,50 +757,13 @@ export default function ConversasPage() {
                 )}
               </AnimatePresence>
 
-              {/* Confirmacao de exclusao — modal proprio em vez de window.confirm */}
-              <AnimatePresence>
-                {confirmDelete && (
-                  <motion.div
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-                    onClick={() => !deleting && setConfirmDelete(false)}
-                  >
-                    <motion.div
-                      initial={{ scale: 0.95, opacity: 0 }}
-                      animate={{ scale: 1, opacity: 1 }}
-                      exit={{ scale: 0.95, opacity: 0 }}
-                      onClick={(e) => e.stopPropagation()}
-                      className="w-full max-w-sm rounded-2xl border border-white/10 bg-ink p-5"
-                    >
-                      <h3 className="text-[15px] font-bold text-zinc-100">Excluir esta conversa?</h3>
-                      <p className="mt-1.5 text-[12.5px] leading-relaxed text-zinc-500">
-                        Remove a conversa e todas as mensagens do banco. Não dá para desfazer.
-                      </p>
-                      <div className="mt-4 flex justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDelete(false)}
-                          disabled={deleting}
-                          className="rounded-full border border-white/10 px-4 py-2 text-[12.5px] font-semibold text-zinc-300 hover:border-white/20"
-                        >
-                          Cancelar
-                        </button>
-                        <button
-                          type="button"
-                          onClick={excluirConversa}
-                          disabled={deleting}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/30 bg-rose-400/[0.1] px-4 py-2 text-[12.5px] font-bold text-rose-300 transition-colors hover:bg-rose-400/20 disabled:opacity-50"
-                        >
-                          {deleting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
-                          Excluir
-                        </button>
-                      </div>
-                    </motion.div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+              <Lightbox
+                images={imagensThread}
+                index={foto !== null && foto >= 0 ? foto : null}
+                onIndex={setFoto}
+                onClose={() => setFoto(null)}
+                title={active ? `Fotos · ${active.leadCompany ?? active.contactName ?? displayPhone(active.contactPhone)}` : undefined}
+              />
 
               {/* Messages */}
               <div className="flex-1 space-y-2 overflow-y-auto px-4 py-4">
@@ -793,14 +788,19 @@ export default function ConversasPage() {
                           }`}
                         >
                           {m.type === "image" && m.mediaUrl ? (
-                            <a href={m.mediaUrl} target="_blank" rel="noreferrer">
+                            <button
+                              type="button"
+                              onClick={() => setFoto(imagensThread.findIndex((x) => x.src === m.mediaUrl))}
+                              className="block cursor-zoom-in"
+                              aria-label="Ver imagem em tela cheia"
+                            >
                               {/* eslint-disable-next-line @next/next/no-img-element -- URL do Blob e dinamica, sem dominio fixo pra configurar em next/image */}
                               <img
                                 src={m.mediaUrl}
                                 alt={m.body || "Imagem"}
                                 className="mb-1.5 max-h-72 rounded-lg object-cover"
                               />
-                            </a>
+                            </button>
                           ) : m.type === "video" && m.mediaUrl ? (
                             <video controls src={m.mediaUrl} className="mb-1.5 max-h-72 rounded-lg" />
                           ) : m.type === "audio" && m.mediaUrl ? (

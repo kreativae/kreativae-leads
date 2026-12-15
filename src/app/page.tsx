@@ -1,325 +1,375 @@
+/* Kreativ.ae - Digital Agency — Início "Hoje": a fila do que pede você agora,
+   a agenda do dia e onde estão os leads. */
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { and, asc, count, desc, eq, gt, gte, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
+import { ArrowRight, CalendarDays, FileSignature, Flame, MessageCircle, RotateCcw, Send } from "lucide-react";
 import { db } from "@/db";
-import { leads, searches } from "@/db/schema";
-import { count, desc, eq, gte, isNotNull, and } from "drizzle-orm";
-import {
-  ArrowRight,
-  ArrowUpRight,
-  Crosshair,
-  Flame,
-  Globe2,
-  MessageCircle,
-  Users,
-} from "lucide-react";
-import { CountUp } from "@/components/count-up";
-import { BarsChart, FunnelChart } from "@/components/charts";
-import { OpportunityBadge } from "@/components/badges";
+import { appointments, clients, contracts, conversations, leads, quotes } from "@/db/schema";
 import { LEAD_STATUSES } from "@/lib/constants";
+import { formatarMoeda } from "@/lib/quotes";
 import { timeAgo } from "@/lib/format";
 import { getSessionUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
-function Card({
-  children,
-  className = "",
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <div
-      className={`rounded-2xl border border-white/[0.06] bg-panel p-5 md:p-6 ${className}`}
-    >
-      {children}
-    </div>
-  );
-}
+const FUSO = "America/Sao_Paulo";
+const DIA = 24 * 60 * 60 * 1000;
 
-export default async function DashboardPage() {
-  // O middleware (Edge) só consegue checar a presença do cookie; a validação
-  // real da sessão precisa acontecer aqui, antes de qualquer consulta ao banco.
+type ItemFila = {
+  key: string;
+  icon: typeof Flame;
+  tom: "volt" | "ink" | "neutro";
+  titulo: string;
+  sub: string;
+  acao: string;
+  href: string;
+};
+
+const TIPO_COMPROMISSO: Record<string, string> = {
+  meeting: "Reunião",
+  call: "Ligação",
+  visit: "Visita",
+  delivery: "Entrega",
+  task: "Tarefa",
+};
+
+/** Cores do trilho por etapa (claro e escuro usam tokens). */
+const COR_ETAPA: Record<string, string> = {
+  new: "bg-zinc-700",
+  scheduled: "bg-zinc-500",
+  contacted: "bg-zinc-300",
+  negotiating: "bg-white",
+  won: "bg-[#d1f64b]",
+};
+
+export default async function HojePage() {
+  // O middleware (Edge) só confere se o cookie existe; a sessão é validada aqui.
   const me = await getSessionUser();
   if (!me) redirect("/login?next=/");
 
-  const since = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000);
+  const agora = new Date();
+  const ymd = new Intl.DateTimeFormat("en-CA", { timeZone: FUSO }).format(agora);
+  const inicioDia = new Date(`${ymd}T00:00:00-03:00`);
+  const fimDia = new Date(inicioDia.getTime() + DIA);
+  const tresDias = new Date(agora.getTime() - 3 * DIA);
 
   const [
-    totalRows,
-    noSiteRows,
-    whatsRows,
-    wonRows,
-    recentDates,
     statusGroups,
-    lastSearches,
-    hotLeads,
+    prontosRows,
+    propostasAbertasRows,
+    aprovadasSemContrato,
+    naoLidas,
+    propostasParadas,
+    followUps,
+    quentes,
+    agendaHoje,
   ] = await Promise.all([
-    db.select({ n: count() }).from(leads),
-    db.select({ n: count() }).from(leads).where(eq(leads.opportunity, "no_website")),
-    db.select({ n: count() }).from(leads).where(isNotNull(leads.whatsapp)),
-    db.select({ n: count() }).from(leads).where(eq(leads.status, "won")),
-    db.select({ d: leads.createdAt }).from(leads).where(gte(leads.createdAt, since)),
     db.select({ status: leads.status, n: count() }).from(leads).groupBy(leads.status),
-    db.select().from(searches).orderBy(desc(searches.createdAt)).limit(6),
     db
-      .select()
+      .select({ n: count() })
       .from(leads)
-      .where(and(eq(leads.opportunity, "no_website"), isNotNull(leads.whatsapp)))
+      .where(and(eq(leads.status, "new"), eq(leads.opportunity, "no_website"), isNotNull(leads.whatsapp))),
+    db.select({ n: count() }).from(quotes).where(eq(quotes.status, "sent")),
+    db
+      .select({
+        id: quotes.id,
+        number: quotes.number,
+        title: quotes.title,
+        clientId: quotes.clientId,
+        clientName: clients.name,
+        total: quotes.totalOneTimeCents,
+        currency: quotes.currency,
+      })
+      .from(quotes)
+      .innerJoin(clients, eq(clients.id, quotes.clientId))
+      .leftJoin(contracts, and(eq(contracts.quoteId, quotes.id), ne(contracts.status, "cancelled")))
+      .where(and(eq(quotes.status, "approved"), isNull(contracts.id)))
+      .orderBy(desc(quotes.updatedAt))
+      .limit(3),
+    db
+      .select({
+        id: conversations.id,
+        nome: sql<string | null>`coalesce(${leads.companyName}, ${conversations.contactName})`,
+        telefone: conversations.contactPhone,
+        n: conversations.unreadCount,
+        preview: conversations.lastMessagePreview,
+      })
+      .from(conversations)
+      .leftJoin(leads, eq(leads.id, conversations.leadId))
+      .where(gt(conversations.unreadCount, 0))
+      .orderBy(desc(conversations.lastMessageAt))
+      .limit(3),
+    db
+      .select({ id: quotes.id, number: quotes.number, clientName: clients.name, updatedAt: quotes.updatedAt })
+      .from(quotes)
+      .innerJoin(clients, eq(clients.id, quotes.clientId))
+      .where(and(eq(quotes.status, "sent"), lt(quotes.updatedAt, tresDias)))
+      .orderBy(asc(quotes.updatedAt))
+      .limit(2),
+    db
+      .select({ id: leads.id, companyName: leads.companyName, updatedAt: leads.updatedAt })
+      .from(leads)
+      .where(and(eq(leads.status, "contacted"), lt(leads.updatedAt, tresDias)))
+      .orderBy(asc(leads.updatedAt))
+      .limit(3),
+    db
+      .select({ id: leads.id, companyName: leads.companyName, segment: leads.segment, city: leads.city })
+      .from(leads)
+      .where(and(eq(leads.status, "new"), eq(leads.opportunity, "no_website"), isNotNull(leads.whatsapp)))
       .orderBy(desc(leads.createdAt))
-      .limit(6),
+      .limit(3),
+    db
+      .select({
+        id: appointments.id,
+        title: appointments.title,
+        kind: appointments.kind,
+        startsAt: appointments.startsAt,
+        endsAt: appointments.endsAt,
+      })
+      .from(appointments)
+      .where(and(eq(appointments.status, "scheduled"), gte(appointments.startsAt, inicioDia), lt(appointments.startsAt, fimDia)))
+      .orderBy(asc(appointments.startsAt))
+      .limit(8),
   ]);
 
-  const total = totalRows[0]?.n ?? 0;
-  const noSite = noSiteRows[0]?.n ?? 0;
-  const withWhats = whatsRows[0]?.n ?? 0;
-  const won = wonRows[0]?.n ?? 0;
+  const porStatus = new Map(statusGroups.map((g) => [g.status, g.n]));
+  const ativos = LEAD_STATUSES.filter((s) => s.key !== "lost");
+  const noPipeline = ativos.reduce((t, s) => t + (porStatus.get(s.key) ?? 0), 0);
+  const negociando = porStatus.get("negotiating") ?? 0;
+  const fechados = porStatus.get("won") ?? 0;
+  const prontos = prontosRows[0]?.n ?? 0;
+  const propostasAbertas = propostasAbertasRows[0]?.n ?? 0;
 
-  // Build 14-day series
-  const dayMap = new Map<string, number>();
-  for (const r of recentDates) {
-    const key = r.d.toISOString().slice(0, 10);
-    dayMap.set(key, (dayMap.get(key) ?? 0) + 1);
-  }
-  const series: { label: string; value: number }[] = [];
-  for (let i = 13; i >= 0; i--) {
-    const d = new Date(Date.now() - i * 24 * 60 * 60 * 1000);
-    const key = d.toISOString().slice(0, 10);
-    series.push({
-      label: `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}`,
-      value: dayMap.get(key) ?? 0,
-    });
-  }
+  const fila: ItemFila[] = [
+    ...aprovadasSemContrato.map((q) => ({
+      key: "q" + q.id,
+      icon: FileSignature,
+      tom: "volt" as const,
+      titulo: `${q.clientName} aprovou a proposta`,
+      sub: `ORC-${String(q.number).padStart(4, "0")} · ${q.title} · ${formatarMoeda(q.total, q.currency)} · falta o contrato`,
+      acao: "Gerar contrato",
+      href: `/contratos?novo=1&cliente=${q.clientId}&orcamento=${q.id}`,
+    })),
+    ...naoLidas.map((c) => ({
+      key: "c" + c.id,
+      icon: MessageCircle,
+      tom: "ink" as const,
+      titulo: `${c.nome ?? `+${c.telefone}`} mandou ${c.n} mensage${c.n > 1 ? "ns" : "m"}`,
+      sub: c.preview ? `“${c.preview.slice(0, 90)}”` : "Sem resposta ainda",
+      acao: "Responder",
+      href: "/conversas",
+    })),
+    ...propostasParadas.map((q) => ({
+      key: "p" + q.id,
+      icon: Send,
+      tom: "neutro" as const,
+      titulo: `Proposta para ${q.clientName} sem resposta`,
+      sub: `ORC-${String(q.number).padStart(4, "0")} enviada ${timeAgo(q.updatedAt)}`,
+      acao: "Cobrar retorno",
+      href: `/orcamentos/${q.id}`,
+    })),
+    ...followUps.map((l) => ({
+      key: "f" + l.id,
+      icon: RotateCcw,
+      tom: "neutro" as const,
+      titulo: `Follow-up com ${l.companyName}`,
+      sub: `Contatado ${timeAgo(l.updatedAt)} e parado desde então`,
+      acao: "Abrir ficha",
+      href: `/leads?lead=${l.id}`,
+    })),
+    ...quentes.map((l) => ({
+      key: "h" + l.id,
+      icon: Flame,
+      tom: "neutro" as const,
+      titulo: `Abordar ${l.companyName}`,
+      sub: `${[l.segment, l.city].filter(Boolean).join(" · ")} · sem site, com WhatsApp`,
+      acao: "Abordar",
+      href: `/leads?lead=${l.id}`,
+    })),
+  ].slice(0, 8);
 
-  const statusCount = new Map(statusGroups.map((g) => [g.status, g.n]));
-  const funnel = LEAD_STATUSES.map((s) => ({
-    label: s.label,
-    value: statusCount.get(s.key) ?? 0,
-  }));
-
-  const agora = new Date();
-  const horaBr = Number(
-    new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", hour12: false, timeZone: "America/Sao_Paulo" }).format(agora),
-  );
+  const horaBr = Number(new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", hour12: false, timeZone: FUSO }).format(agora));
   const saudacao = horaBr < 12 ? "Bom dia" : horaBr < 18 ? "Boa tarde" : "Boa noite";
   const primeiroNome = me.name.split(" ")[0];
-  const hoje = new Intl.DateTimeFormat("pt-BR", {
-    weekday: "long",
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    timeZone: "America/Sao_Paulo",
-  })
-    .format(agora)
-    .replace(/\./g, "")
-    .replace(/,/g, " ·");
+  const dataHoje = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: FUSO }).format(agora);
+  const hora = (d: Date) => new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: FUSO }).format(d);
 
-  const stats = [
-    { label: "Leads capturados", value: total, icon: Users, tone: "text-volt" },
-    { label: "Sem site (quentes)", value: noSite, icon: Flame, tone: "text-rose-300" },
-    { label: "Com WhatsApp", value: withWhats, icon: MessageCircle, tone: "text-emerald-300" },
-    { label: "Negócios fechados", value: won, icon: Crosshair, tone: "text-sky-300" },
+  const kpis = [
+    { label: "No pipeline", valor: noPipeline, sub: "leads ativos", href: "/leads" },
+    { label: "Prontos para abordar", valor: prontos, sub: "sem site, com WhatsApp", href: "/leads?oportunidade=no_website" },
+    { label: "Negociando", valor: negociando, sub: "em conversa de proposta", href: "/crm" },
+    { label: "Propostas abertas", valor: propostasAbertas, sub: "esperando o cliente", href: "/orcamentos" },
   ];
 
+  const totalBarra = ativos.reduce((t, s) => t + (porStatus.get(s.key) ?? 0), 0) || 1;
+
   return (
-    <div className="space-y-3">
-      {/* Hero */}
+    <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-5">
         <div>
-          <div className="font-mono text-[12px] uppercase tracking-[0.04em] text-zinc-500">{hoje}</div>
-          <h1 className="mt-2.5 font-display text-[34px] font-semibold leading-[1.05] tracking-[-0.035em] text-white text-balance md:text-[40px]">
+          <div className="font-mono text-[11.5px] uppercase tracking-[0.08em] text-zinc-500">{dataHoje}</div>
+          <h1 className="mt-2 font-serif text-[46px] leading-[0.95] tracking-[-0.02em] text-white md:text-[60px]">
             {saudacao}, {primeiroNome}.
           </h1>
-          <p className="mt-2.5 max-w-xl text-[15px] leading-relaxed text-zinc-400">
-            <span className="text-zinc-200">{noSite.toLocaleString("pt-BR")}</span> empresas sem site no radar,{" "}
-            <span className="text-zinc-200">{withWhats.toLocaleString("pt-BR")}</span> com WhatsApp prontas para a abordagem.
+          <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-zinc-400">
+            {fila.length === 0 ? (
+              "Nada pendente agora. Bom momento para prospectar."
+            ) : (
+              <>
+                <span className="font-semibold text-white">{fila.length} coisa{fila.length > 1 ? "s" : ""}</span> pede
+                {fila.length > 1 ? "m" : ""} você hoje
+                {agendaHoje.length > 0 && (
+                  <>
+                    , e há <span className="font-semibold text-white">{agendaHoje.length}</span> compromisso
+                    {agendaHoje.length > 1 ? "s" : ""} na agenda
+                  </>
+                )}
+                .
+              </>
+            )}
           </p>
         </div>
-        <Link
-          href="/buscar"
-          className="group inline-flex h-11 items-center gap-2 rounded-full bg-volt px-5 text-[13.5px] font-semibold text-onvolt"
-        >
-          <Crosshair className="h-4 w-4" />
+        <Link href="/buscar" className="kr-btn kr-btn-sec">
           Nova busca
-          <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+          <ArrowRight className="h-4 w-4" />
         </Link>
       </div>
 
-      <div className="h-5" aria-hidden />
-      {/* Stats */}
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        {stats.map((s, i) => {
-          const destaque = i === stats.length - 1;
-          return (
-            <div
-              key={s.label}
-              className={`card-hover rounded-2xl p-5 ${
-                destaque ? "bg-volt text-onvolt" : "border border-white/[0.06] bg-panel"
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span className={`text-[12.5px] font-medium ${destaque ? "" : "text-zinc-500"}`}>{s.label}</span>
-                <s.icon className={`h-4 w-4 ${destaque ? "" : s.tone}`} strokeWidth={2} />
-              </div>
-              <div
-                className={`mt-3.5 font-display text-[32px] font-semibold tracking-[-0.03em] md:text-[36px] ${
-                  destaque ? "" : "text-white"
-                }`}
-              >
-                <CountUp value={s.value} />
-              </div>
-              {s.label === "Leads capturados" && total > 0 && (
-                <div className="mt-1 font-mono text-[11.5px] text-zinc-500">
-                  {Math.round((noSite / Math.max(1, total)) * 100)}% sem site próprio
-                </div>
-              )}
+      {/* Faixa de números: o último é o resultado, em tinta e volt. */}
+      <div className="grid grid-cols-2 overflow-hidden rounded-2xl border border-white/[0.08] bg-panel md:grid-cols-5">
+        {kpis.map((k, i) => (
+          <Link
+            key={k.label}
+            href={k.href}
+            className={`group px-5 py-4 hover:bg-raised ${i > 0 ? "md:border-l" : ""} ${i % 2 === 1 ? "border-l md:border-l" : ""} ${i > 1 ? "border-t md:border-t-0" : ""} border-white/[0.08]`}
+          >
+            <div className="text-[12.5px] text-zinc-500">{k.label}</div>
+            <div className="mt-1 font-serif text-[40px] leading-none tracking-[-0.01em] text-white tabular-nums">
+              {k.valor.toLocaleString("pt-BR")}
             </div>
-          );
-        })}
+            <div className="mt-1.5 text-[12px] text-zinc-500">{k.sub}</div>
+          </Link>
+        ))}
+        <Link href="/clientes" className="col-span-2 bg-[#0f100c] px-5 py-4 text-[#f2f2ec] md:col-span-1 [html:not(.light)_&]:bg-[#1c2010]">
+          <div className="text-[12.5px] text-[#9ea195]">Fechados</div>
+          <div className="mt-1 font-serif text-[40px] leading-none text-[#d1f64b] tabular-nums">{fechados.toLocaleString("pt-BR")}</div>
+          <div className="mt-1.5 text-[12px] text-[#9ea195]">viraram cliente</div>
+        </Link>
       </div>
 
-      {/* Charts */}
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-5">
-        <Card className="lg:col-span-3">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="font-display text-[15px] font-semibold text-white">
-              Captações — últimos 14 dias
-            </h2>
-            <Globe2 className="h-4 w-4 text-zinc-600" />
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(340px,1fr)]">
+        {/* Fila de hoje */}
+        <section className="rounded-2xl border border-white/[0.08] bg-panel">
+          <div className="flex items-baseline justify-between px-5 pb-3 pt-5">
+            <h2 className="text-[16px] font-semibold text-white">Fila de hoje</h2>
+            <span className="text-[12.5px] text-zinc-500">do mais urgente ao menos</span>
           </div>
-          <BarsChart data={series} />
-        </Card>
-        <Card className="lg:col-span-2">
-          <h2 className="mb-5 font-display text-[15px] font-semibold text-white">
-            Pipeline comercial
-          </h2>
-          <FunnelChart steps={funnel} />
-        </Card>
-      </div>
-
-      {/* Lists */}
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-        <Card>
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="font-display text-[15px] font-semibold text-white">
-              Últimas pesquisas
-            </h2>
-            <Link
-              href="/pesquisas"
-              className="text-[12px] font-medium text-volt hover:underline"
-            >
-              Ver todas
-            </Link>
-          </div>
-          {lastSearches.length === 0 ? (
-            <EmptyState text="Nenhuma pesquisa ainda. Inicie a primeira varredura." />
+          {fila.length === 0 ? (
+            <div className="px-5 pb-8 pt-4 text-[13.5px] text-zinc-500">
+              Tudo em dia. Quando um cliente aprovar uma proposta, mandar mensagem ou um lead esfriar, aparece aqui.
+            </div>
           ) : (
-            <ul className="divide-y divide-white/[0.05]">
-              {lastSearches.map((s) => (
-                <li key={s.id}>
-                  <Link
-                    href={`/leads?segmento=${encodeURIComponent(s.segment)}&cidade=${encodeURIComponent(
-                      // searches.city guarda o rotulo da regiao; leads.city so a cidade.
-                      s.city.split(/[,·]/)[0].trim(),
-                    )}`}
-                    className="group flex items-center gap-3 rounded-lg py-3 transition-colors hover:bg-white/[0.03]"
-                  >
+            <ul>
+              {fila.map((f) => (
+                <li key={f.key} className="flex items-center gap-3.5 border-t border-white/[0.07] px-5 py-3.5">
                   <span
-                    className={`h-2 w-2 shrink-0 rounded-full ${
-                      s.status === "done"
-                        ? "bg-volt"
-                        : s.status === "failed"
-                          ? "bg-rose-400"
-                          : "animate-pulse bg-amber-300"
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] ${
+                      f.tom === "volt"
+                        ? "bg-[#d1f64b] text-[#0f100c]"
+                        : f.tom === "ink"
+                          ? "bg-white text-ink"
+                          : "bg-raised text-zinc-300"
                     }`}
-                  />
+                  >
+                    <f.icon className="h-[17px] w-[17px]" strokeWidth={1.9} />
+                  </span>
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-[13.5px] font-semibold text-zinc-100">
-                      {s.segment}
-                      <span className="font-normal text-zinc-500">
-                        {" "}
-                        · {s.city}
-                        {s.country === "PT" ? " · PT" : s.state ? ` · ${s.state}` : ""}
-                      </span>
-                    </div>
-                    <div className="mt-0.5 text-[11.5px] text-zinc-500">
-                      {timeAgo(s.createdAt)} · {s.newCount} novos de {s.resultsCount}
-                    </div>
+                    <div className="truncate text-[14px] font-semibold text-white">{f.titulo}</div>
+                    <div className="truncate text-[12.5px] text-zinc-500">{f.sub}</div>
                   </div>
-                  <div className="text-right">
-                    <div className="font-display text-lg font-bold tabular-nums text-white">
-                      {s.resultsCount}
-                    </div>
-                    <div className="text-[10px] uppercase tracking-wider text-zinc-600">
-                      achados
-                    </div>
-                  </div>
-                  <ArrowUpRight className="h-4 w-4 shrink-0 text-zinc-700 transition-colors group-hover:text-volt" />
+                  <Link href={f.href} className={`kr-btn h-9 shrink-0 px-3.5 text-[13px] ${f.tom === "volt" ? "kr-btn-pri" : "kr-btn-sec"}`}>
+                    {f.acao}
                   </Link>
                 </li>
               ))}
             </ul>
           )}
-        </Card>
+        </section>
 
-        <Card>
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="font-display text-[15px] font-semibold text-white">
-              Leads quentes — sem site + WhatsApp
-            </h2>
-            <Link
-              href="/leads?oportunidade=no_website"
-              className="text-[12px] font-medium text-volt hover:underline"
-            >
-              Abrir CRM
-            </Link>
-          </div>
-          {hotLeads.length === 0 ? (
-            <EmptyState text="Os leads quentes aparecerão aqui após a primeira busca." />
-          ) : (
-            <ul className="divide-y divide-white/[0.05]">
-              {hotLeads.map((l) => (
-                <li key={l.id} className="flex items-center gap-3 py-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/[0.07] bg-white/[0.03] font-display text-[13px] font-bold text-volt">
-                    {l.companyName.slice(0, 1).toUpperCase()}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <Link
-                      href={`/leads?lead=${l.id}`}
-                      className="block truncate text-[13.5px] font-semibold text-zinc-100 transition-colors hover:text-volt hover:underline"
-                    >
-                      {l.companyName}
-                    </Link>
-                    <div className="mt-0.5 truncate text-[11.5px] text-zinc-500">
-                      {l.segment} · {l.city ?? "—"}
-                    </div>
-                  </div>
-                  <OpportunityBadge opportunity={l.opportunity} />
-                  {l.whatsapp && (
-                    <a
-                      href={`https://wa.me/${l.whatsapp}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      aria-label="Abrir WhatsApp"
-                      className="rounded-lg border border-emerald-400/25 bg-emerald-400/10 p-2 text-emerald-300 transition-colors hover:bg-emerald-400/20"
-                    >
-                      <MessageCircle className="h-3.5 w-3.5" />
-                    </a>
-                  )}
+        <div className="space-y-5">
+          {/* Agenda de hoje */}
+          <section className="rounded-2xl border border-white/[0.08] bg-panel p-5">
+            <div className="flex items-baseline justify-between">
+              <h2 className="text-[16px] font-semibold text-white">Agenda de hoje</h2>
+              <Link href="/agenda" className="text-[12.5px] font-semibold text-volt hover:underline">
+                Ver semana
+              </Link>
+            </div>
+            {agendaHoje.length === 0 ? (
+              <div className="mt-4 flex items-center gap-3 rounded-xl border border-dashed border-white/[0.12] px-4 py-4 text-[13px] text-zinc-500">
+                <CalendarDays className="h-4 w-4 shrink-0" />
+                Dia livre.
+                <Link href="/agenda?novo=1" className="ml-auto font-semibold text-zinc-200 hover:text-white">
+                  Marcar algo
+                </Link>
+              </div>
+            ) : (
+              <ul className="mt-3 space-y-1.5">
+                {agendaHoje.map((a) => {
+                  const agoraAqui = a.startsAt <= agora && a.endsAt > agora;
+                  return (
+                    <li key={a.id}>
+                      <Link
+                        href="/agenda"
+                        className={`flex items-center gap-3 rounded-xl px-3 py-2.5 ${agoraAqui ? "bg-[#d1f64b] text-[#0f100c]" : "hover:bg-raised"}`}
+                      >
+                        <span className={`w-12 font-mono text-[12px] ${agoraAqui ? "" : "text-zinc-500"}`}>{hora(a.startsAt)}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className={`block truncate text-[13.5px] font-semibold ${agoraAqui ? "" : "text-white"}`}>{a.title}</span>
+                          <span className={`block text-[12px] ${agoraAqui ? "opacity-70" : "text-zinc-500"}`}>
+                            {TIPO_COMPROMISSO[a.kind] ?? "Compromisso"} · até {hora(a.endsAt)}
+                            {agoraAqui && " · agora"}
+                          </span>
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+
+          {/* Onde estão os leads */}
+          <section className="rounded-2xl border border-white/[0.08] bg-panel p-5">
+            <h2 className="text-[16px] font-semibold text-white">Onde estão os leads</h2>
+            <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-raised">
+              {ativos.map((s) => {
+                const n = porStatus.get(s.key) ?? 0;
+                return n > 0 ? (
+                  <div
+                    key={s.key}
+                    title={`${s.label}: ${n}`}
+                    className={`${COR_ETAPA[s.key] ?? "bg-zinc-600"} border-r-2 border-panel last:border-r-0`}
+                    style={{ width: `${(n / totalBarra) * 100}%` }}
+                  />
+                ) : null;
+              })}
+            </div>
+            <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2.5">
+              {ativos.map((s) => (
+                <li key={s.key}>
+                  <Link href={`/leads`} className="flex items-center gap-2 text-[13px]">
+                    <span className={`h-2.5 w-2.5 rounded-[3px] ${COR_ETAPA[s.key] ?? "bg-zinc-600"}`} />
+                    <span className="flex-1 text-zinc-400">{s.label}</span>
+                    <span className="font-mono text-[12.5px] text-white tabular-nums">{(porStatus.get(s.key) ?? 0).toLocaleString("pt-BR")}</span>
+                  </Link>
                 </li>
               ))}
             </ul>
-          )}
-        </Card>
+          </section>
+        </div>
       </div>
-    </div>
-  );
-}
-
-function EmptyState({ text }: { text: string }) {
-  return (
-    <div className="rounded-xl border border-dashed border-white/[0.08] px-4 py-8 text-center text-[13px] text-zinc-500">
-      {text}
     </div>
   );
 }

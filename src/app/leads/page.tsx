@@ -1,5 +1,6 @@
 "use client";
 
+import { Dialog, SheetFooter, useConfirm, useToast } from "@/components/ui/overlay";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
@@ -90,6 +91,8 @@ const BATCH_LABELS: Record<BatchKind, { rodando: string; fim: string; ganho: str
 };
 
 function LeadsApp() {
+  const confirmar = useConfirm();
+  const avisar = useToast();
   const sp = useSearchParams();
   const [data, setData] = useState<LeadsResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -111,7 +114,7 @@ function LeadsApp() {
   const cancelBatch = useRef(false);
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
   const [excluindoLote, setExcluindoLote] = useState(false);
-  const [novoLeadAberto, setNovoLeadAberto] = useState(false);
+  const [novoLeadAberto, setNovoLeadAberto] = useState(sp.get("novo") === "1");
 
   useEffect(() => {
     const t = setTimeout(() => setQDebounced(q), 350);
@@ -310,11 +313,21 @@ function LeadsApp() {
   }
 
   async function deleteLead(id: string) {
-    if (!window.confirm("Excluir este lead permanentemente?")) return;
+    const r = await confirmar({
+      title: "Excluir este lead?",
+      body: "Apaga o lead, a conversa e as anotações ligadas a ele. Não dá para desfazer.",
+      confirmLabel: "Excluir lead",
+      alt: "Marcar como descartado",
+    });
+    if (r === "alt") {
+      await updateLead(id, { status: "lost" });
+      return;
+    }
+    if (!r) return;
     const res = await fetch(`/api/leads/${id}`, { method: "DELETE" });
     const json = (await res.json().catch(() => null)) as { ok: boolean; error?: string } | null;
     if (!res.ok || !json?.ok) {
-      window.alert(json?.error ?? "Não foi possível excluir o lead.");
+      avisar({ tone: "erro", message: json?.error ?? "Não foi possível excluir o lead." });
       return;
     }
     setSelectedId(null);
@@ -351,9 +364,11 @@ function LeadsApp() {
     const n = selecionados.size;
     if (n === 0 || excluindoLote) return;
     if (
-      !window.confirm(
-        `Excluir ${n} lead${n > 1 ? "s" : ""} permanentemente? Essa ação não pode ser desfeita.`,
-      )
+      !(await confirmar({
+        title: `Excluir ${n} lead${n > 1 ? "s" : ""}?`,
+        body: "Apaga os leads selecionados e o que está ligado a eles. Não dá para desfazer.",
+        confirmLabel: `Excluir ${n}`,
+      }))
     )
       return;
     setExcluindoLote(true);
@@ -366,7 +381,7 @@ function LeadsApp() {
         }),
       );
       const falhas = resultados.filter((ok) => !ok).length;
-      if (falhas > 0) window.alert(`${falhas} de ${n} lead(s) não puderam ser excluídos.`);
+      if (falhas > 0) avisar({ tone: "erro", message: `${falhas} de ${n} lead(s) não puderam ser excluídos.` });
       if (selectedId && selecionados.has(selectedId)) setSelectedId(null);
       setSelecionados(new Set());
       await fetchLeads();
@@ -379,7 +394,7 @@ function LeadsApp() {
     <div className="space-y-6">
       <div className="flex flex-col items-start gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
         <div>
-          <h1 className="font-display text-[30px] font-semibold leading-[1.05] tracking-[-0.035em] text-white md:text-[34px]">
+          <h1 className="font-serif text-[40px] font-normal leading-[0.95] tracking-[-0.02em] text-white md:text-[48px]">
             Leads
           </h1>
           <p className="mt-2 text-[14.5px] text-zinc-400">
@@ -772,19 +787,17 @@ function LeadsApp() {
       </AnimatePresence>
 
       {/* Criar lead */}
-      <AnimatePresence>
-        {novoLeadAberto && (
-          <NewLeadModal onClose={() => setNovoLeadAberto(false)} onCreate={criarLead} />
-        )}
-      </AnimatePresence>
+      <NewLeadModal open={novoLeadAberto} onClose={() => setNovoLeadAberto(false)} onCreate={criarLead} />
     </div>
   );
 }
 
 function NewLeadModal({
+  open,
   onClose,
   onCreate,
 }: {
+  open: boolean;
   onClose: () => void;
   onCreate: (dados: Record<string, string>) => Promise<string | null>;
 }) {
@@ -821,54 +834,48 @@ function NewLeadModal({
     setSaving(false);
   }
 
-  return (
-    <>
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        onClick={onClose}
-        className="fixed inset-0 z-50 bg-black/60"
-      />
-      <motion.div
-        initial={{ opacity: 0, y: 16, scale: 0.98 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: 16, scale: 0.98 }}
-        transition={{ duration: 0.18 }}
-        className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      >
-        <form
-          onSubmit={salvar}
-          onClick={(e) => e.stopPropagation()}
-          className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/[0.08] bg-ink p-6"
-        >
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h2 className="font-display text-[18px] font-bold text-white">Criar lead</h2>
-              <p className="mt-0.5 text-[12.5px] text-zinc-500">
-                Cadastro manual — o resto dos dados dá pra completar depois, no próprio lead.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-lg p-1.5 text-zinc-500 hover:bg-white/[0.06] hover:text-zinc-200"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
+  const formRef = useRef<HTMLFormElement>(null);
+  const digitou = Object.entries(form).some(([k, v]) => k !== "country" && v.trim() !== "");
+  useEffect(() => {
+    if (!open) return;
+    setForm((f) => ({ ...f, companyName: "", segment: "", city: "", state: "", ownerName: "", phone: "", whatsapp: "", email: "", website: "", notes: "" }));
+    setErro(null);
+  }, [open]);
 
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      onSubmit={() => formRef.current?.requestSubmit()}
+      dirty={digitou}
+      title="Criar lead"
+      subtitle="Só nome e segmento são obrigatórios. O resto dá para completar depois, na ficha."
+      width={600}
+      footer={
+        <SheetFooter hint={digitou ? "Clicar fora não fecha: há dados digitados" : ""}>
+          <button type="button" onClick={onClose} className="kr-btn kr-btn-sec">
+            Cancelar
+          </button>
+          <button type="submit" form="novo-lead-form" disabled={saving} className="kr-btn kr-btn-pri">
+            {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            Criar lead
+            <span className="font-mono text-[10.5px] opacity-60">⌘↵</span>
+          </button>
+        </SheetFooter>
+      }
+    >
+        <form id="novo-lead-form" ref={formRef} onSubmit={salvar} className="px-5 py-5 md:px-6">
           <div className="space-y-3">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field label="Nome da empresa *" value={form.companyName} onChange={(v) => campo("companyName", v)} placeholder="Ex.: Studio Arquitetura" />
+              <Field autoFocus label="Nome da empresa *" value={form.companyName} onChange={(v) => campo("companyName", v)} placeholder="Ex.: Studio Arquitetura" />
               <div>
-                <label className="text-[11.5px] font-medium text-zinc-500">Segmento *</label>
+                <label className="text-[12.5px] font-semibold text-zinc-200">Segmento *</label>
                 <input
                   list="segmentos-sugeridos"
                   value={form.segment}
                   onChange={(e) => campo("segment", e.target.value)}
                   placeholder="Ex.: Arquitetos"
-                  className="mt-1 w-full rounded-xl border border-white/[0.09] bg-ink px-3.5 py-2.5 text-[13px] text-zinc-100 outline-none transition-colors placeholder:text-zinc-600 focus:border-volt/50"
+                  className="mt-1.5 h-10 w-full rounded-[10px] border border-white/[0.14] bg-panel px-3 text-[13.5px] text-zinc-100 outline-none transition-colors placeholder:text-zinc-600 focus:border-volt/50"
                 />
                 <datalist id="segmentos-sugeridos">
                   {SEGMENT_PRESETS.map((s) => (
@@ -882,11 +889,11 @@ function NewLeadModal({
               <Field label="Cidade" value={form.city} onChange={(v) => campo("city", v)} placeholder="Londrina" />
               <Field label="Estado" value={form.state} onChange={(v) => campo("state", v)} placeholder="PR" />
               <div>
-                <label className="text-[11.5px] font-medium text-zinc-500">País</label>
+                <label className="text-[12.5px] font-semibold text-zinc-200">País</label>
                 <select
                   value={form.country}
                   onChange={(e) => campo("country", e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-white/[0.09] bg-ink px-3.5 py-2.5 text-[13px] text-zinc-100 outline-none transition-colors focus:border-volt/50"
+                  className="mt-1.5 h-10 w-full rounded-[10px] border border-white/[0.14] bg-panel px-3 text-[13.5px] text-zinc-100 outline-none transition-colors focus:border-volt/50"
                 >
                   <option value="BR">Brasil</option>
                   <option value="PT">Portugal</option>
@@ -912,13 +919,13 @@ function NewLeadModal({
             </div>
 
             <div>
-              <label className="text-[11.5px] font-medium text-zinc-500">Notas</label>
+              <label className="text-[12.5px] font-semibold text-zinc-200">Notas</label>
               <textarea
                 value={form.notes}
                 onChange={(e) => campo("notes", e.target.value)}
                 rows={2}
                 placeholder="Qualquer observação sobre esse lead"
-                className="mt-1 w-full resize-none rounded-xl border border-white/[0.09] bg-ink px-3.5 py-2.5 text-[13px] text-zinc-100 outline-none transition-colors placeholder:text-zinc-600 focus:border-volt/50"
+                className="mt-1.5 w-full resize-none rounded-[10px] border border-white/[0.14] bg-panel px-3 py-2.5 text-[13.5px] text-zinc-100 outline-none transition-colors placeholder:text-zinc-600 focus:border-volt/50"
               />
             </div>
           </div>
@@ -929,26 +936,8 @@ function NewLeadModal({
             </div>
           )}
 
-          <div className="mt-5 flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-full border border-white/15 px-5 py-2.5 text-[13px] font-semibold text-zinc-400 hover:text-zinc-200"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="inline-flex items-center gap-2 rounded-full bg-volt px-5 py-2.5 text-[13px] font-bold text-onvolt disabled:opacity-60"
-            >
-              {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              Criar lead
-            </button>
-          </div>
         </form>
-      </motion.div>
-    </>
+    </Dialog>
   );
 }
 
@@ -957,20 +946,23 @@ function Field({
   value,
   onChange,
   placeholder,
+  autoFocus,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
+  autoFocus?: boolean;
 }) {
   return (
     <div>
-      <label className="text-[11.5px] font-medium text-zinc-500">{label}</label>
+      <label className="text-[12.5px] font-semibold text-zinc-200">{label}</label>
       <input
+        data-autofocus={autoFocus || undefined}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="mt-1 w-full rounded-xl border border-white/[0.09] bg-ink px-3.5 py-2.5 text-[13px] text-zinc-100 outline-none transition-colors placeholder:text-zinc-600 focus:border-volt/50"
+        className="mt-1.5 h-10 w-full rounded-[10px] border border-white/[0.14] bg-panel px-3 text-[13.5px] text-zinc-100 outline-none transition-colors placeholder:text-zinc-600 focus:border-volt/50"
       />
     </div>
   );

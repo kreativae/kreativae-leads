@@ -203,7 +203,7 @@ function SearchForm() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-[30px] font-semibold leading-[1.05] tracking-[-0.035em] text-white md:text-[34px]">
+        <h1 className="font-serif text-[40px] font-normal leading-[0.95] tracking-[-0.02em] text-white md:text-[48px]">
           Buscar novos leads
         </h1>
         <p className="mt-2 max-w-2xl text-[14.5px] leading-relaxed text-zinc-400">

@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/overlay";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import {
@@ -554,6 +555,7 @@ function RevealRow({
 }
 
 export default function LogsSecretosPage() {
+  const confirmar = useConfirm();
   const pathname = usePathname();
   // Começa null (não igual à rota atual) de propósito — é o que garante que
   // o efeito abaixo roda também na primeira chegada à página, não só em
@@ -650,7 +652,7 @@ export default function LogsSecretosPage() {
   }
 
   async function limparAntigos() {
-    if (!confirm("Apagar logs com mais de 30 dias? Não dá pra desfazer.")) return;
+    if (!(await confirmar({ title: "Apagar registros com mais de 30 dias?", body: "Não dá para desfazer.", confirmLabel: "Apagar registros" }))) return;
     setLimpando(true);
     try {
       const res = await fetch("/api/logs?olderThanDays=30", { method: "DELETE" });
@@ -676,7 +678,7 @@ export default function LogsSecretosPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-display text-[30px] font-semibold leading-[1.05] tracking-[-0.035em] text-white md:text-[34px]">
+          <h1 className="font-serif text-[40px] font-normal leading-[0.95] tracking-[-0.02em] text-white md:text-[48px]">
             Logs &amp; segredos
           </h1>
           <p className="mt-2 max-w-2xl text-[14.5px] text-zinc-400">

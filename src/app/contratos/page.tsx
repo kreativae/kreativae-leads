@@ -1,5 +1,6 @@
 "use client";
 
+import { Dialog, SheetFooter } from "@/components/ui/overlay";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -41,7 +42,7 @@ const FILTROS = [
 ] as const;
 
 const inputCls =
-  "w-full rounded-xl border border-white/[0.09] bg-ink px-3 py-2.5 text-[13.5px] text-zinc-100 outline-none focus:border-volt/50";
+  "h-10 w-full rounded-[10px] border border-white/[0.14] bg-panel px-3 text-[13.5px] text-zinc-100 outline-none focus:border-volt/50";
 
 /** Escolher cliente (e, se tiver, o orçamento aprovado) e criar o rascunho. */
 function NovoContrato({ inicial, onFechar }: { inicial: { cliente?: string; orcamento?: string }; onFechar: () => void }) {
@@ -52,6 +53,15 @@ function NovoContrato({ inicial, onFechar }: { inicial: { cliente?: string; orca
   const [quoteId, setQuoteId] = useState(inicial.orcamento ?? "");
   const [criando, setCriando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  // Propostas aprovadas de todos os clientes: as que ainda não viraram contrato aparecem primeiro.
+  const [aprovados, setAprovados] = useState<(OrcamentoOpt & { clientId: string; clientName: string; contratado?: boolean })[]>([]);
+
+  useEffect(() => {
+    fetch("/api/quotes?status=approved", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d: { quotes?: (OrcamentoOpt & { clientId: string; clientName: string })[] }) => setAprovados(d.quotes ?? []))
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     fetch("/api/clients?status=active", { cache: "no-store" })
@@ -91,20 +101,74 @@ function NovoContrato({ inicial, onFechar }: { inicial: { cliente?: string; orca
     router.push(`/contratos/${d.contract.id}`);
   }
 
+  const prontos = aprovados.filter((q) => !q.contratado);
+  const escolhido = clientes.find((c) => c.id === clientId);
+
   return (
-    <div className="anim-fade fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 backdrop-blur-sm sm:items-center" onClick={onFechar}>
-      <div className="anim-pop w-full max-w-md rounded-2xl border border-white/[0.08] bg-panel p-5" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-start justify-between">
-          <p className="font-display text-[17px] font-bold text-white">Novo contrato</p>
-          <button type="button" onClick={onFechar} aria-label="Fechar" className="text-zinc-500 hover:text-white">
-            <X className="h-4 w-4" />
+    <Dialog
+      open
+      onClose={onFechar}
+      onSubmit={() => clientId && !criando && criar()}
+      title="Novo contrato"
+      subtitle="Sai do seu modelo, já com os dados do cliente e o valor da proposta."
+      width={600}
+      footer={
+        <SheetFooter
+          hint={
+            <Link href="/contratos/modelo" className="font-semibold text-volt hover:underline">
+              Editar o modelo
+            </Link>
+          }
+        >
+          <button type="button" onClick={onFechar} className="kr-btn kr-btn-sec">
+            Cancelar
           </button>
-        </div>
-        <p className="mt-1 text-[12.5px] text-zinc-500">
-          Sai do modelo, já com os dados do cadastro do cliente e o valor do orçamento.
-        </p>
-        <label className="mt-4 block text-[11.5px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
-          Cliente
+          <button type="button" onClick={criar} disabled={!clientId || criando} className="kr-btn kr-btn-pri">
+            {criando && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            Criar e abrir no editor
+            <span className="font-mono text-[10.5px] opacity-60">⌘↵</span>
+          </button>
+        </SheetFooter>
+      }
+    >
+      <div className="space-y-3 px-5 py-5 md:px-6">
+        {prontos.length > 0 && (
+          <>
+            <div className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-zinc-500">Prontos para contrato</div>
+            {prontos.slice(0, 4).map((q) => {
+              const on = q.id === quoteId && q.clientId === clientId;
+              return (
+                <button
+                  key={q.id}
+                  type="button"
+                  onClick={() => {
+                    setClientId(q.clientId);
+                    setQuoteId(q.id);
+                  }}
+                  className={`flex w-full items-center gap-3 rounded-xl bg-panel px-3.5 py-3 text-left ${
+                    on ? "ring-[1.5px] ring-white" : "ring-1 ring-white/[0.09] hover:ring-white/20"
+                  }`}
+                >
+                  <span
+                    className={`h-[18px] w-[18px] shrink-0 rounded-full ${
+                      on ? "bg-white shadow-[inset_0_0_0_5px_#d1f64b]" : "border-[1.5px] border-white/25"
+                    }`}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[14px] font-semibold text-white">{q.clientName}</span>
+                    <span className="block truncate text-[12px] text-zinc-500">
+                      ORC-{String(q.number).padStart(4, "0")} aprovado · {q.title}
+                    </span>
+                  </span>
+                  <span className="shrink-0 font-serif text-[20px] text-white">{formatarMoeda(q.totalOneTimeCents, q.currency)}</span>
+                </button>
+              );
+            })}
+            <div className="pt-2 font-mono text-[10.5px] uppercase tracking-[0.08em] text-zinc-500">Ou outro cliente</div>
+          </>
+        )}
+        <label className="block">
+          <span className="text-[12.5px] font-semibold text-zinc-200">Cliente</span>
           <select value={clientId} onChange={(e) => setClientId(e.target.value)} className={`${inputCls} mt-1.5`}>
             <option value="">Escolha…</option>
             {clientes.map((c) => (
@@ -115,10 +179,10 @@ function NovoContrato({ inicial, onFechar }: { inicial: { cliente?: string; orca
           </select>
         </label>
         {clientId && (
-          <label className="mt-3 block text-[11.5px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
-            Orçamento aprovado
+          <label className="block">
+            <span className="text-[12.5px] font-semibold text-zinc-200">Proposta aprovada</span>
             <select value={quoteId} onChange={(e) => setQuoteId(e.target.value)} className={`${inputCls} mt-1.5`}>
-              <option value="">Nenhum (preencher o valor à mão)</option>
+              <option value="">Nenhuma (preencher o valor à mão)</option>
               {orcamentos.map((q) => (
                 <option key={q.id} value={q.id}>
                   ORC-{String(q.number).padStart(4, "0")} · {q.title} · {formatarMoeda(q.totalOneTimeCents, q.currency)}
@@ -127,18 +191,15 @@ function NovoContrato({ inicial, onFechar }: { inicial: { cliente?: string; orca
             </select>
           </label>
         )}
-        {erro && <p className="mt-3 text-[12.5px] text-red-300">{erro}</p>}
-        <button
-          type="button"
-          onClick={criar}
-          disabled={!clientId || criando}
-          className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-volt px-4 py-2.5 text-[13px] font-bold text-onvolt disabled:opacity-50"
-        >
-          {criando && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-          Criar rascunho
-        </button>
+        {escolhido && (
+          <p className="text-[12.5px] leading-relaxed text-zinc-500">
+            Razão social, documento e endereço vêm do cadastro de <b className="text-zinc-200">{escolhido.name}</b>; o que faltar você
+            completa no editor.
+          </p>
+        )}
+        {erro && <p className="text-[12.5px] text-rose-300">{erro}</p>}
       </div>
-    </div>
+    </Dialog>
   );
 }
 
@@ -185,7 +246,7 @@ function ContratosConteudo() {
     <div className="space-y-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="font-display text-[30px] font-semibold leading-[1.05] tracking-[-0.035em] text-white md:text-[34px]">Contratos</h1>
+          <h1 className="font-serif text-[40px] font-normal leading-[0.95] tracking-[-0.02em] text-white md:text-[48px]">Contratos</h1>
           <p className="mt-2 text-[14.5px] text-zinc-400">
             Gerados do modelo com os dados do cliente. O cliente dá o aceite pelo link e o PDF vai para o gov.br.
           </p>

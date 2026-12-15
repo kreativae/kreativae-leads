@@ -19,14 +19,14 @@ function applyTheme(t: Theme) {
 
 function readTheme(): Theme {
   try {
-    return localStorage.getItem(STORAGE_KEY) === "light" ? "light" : "dark";
+    return localStorage.getItem(STORAGE_KEY) === "dark" ? "dark" : "light";
   } catch {
-    return "dark";
+    return "light";
   }
 }
 
 export function ThemeToggle() {
-  const [theme, setTheme] = useState<Theme>("dark");
+  const [theme, setTheme] = useState<Theme>("light");
   useEffect(() => setTheme(readTheme()), []);
 
   function toggle() {
@@ -53,7 +53,7 @@ export function ThemeToggle() {
 }
 
 export function ThemeSelector() {
-  const [theme, setTheme] = useState<Theme>("dark");
+  const [theme, setTheme] = useState<Theme>("light");
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     setTheme(readTheme());
@@ -75,16 +75,16 @@ export function ThemeSelector() {
     {
       key: "dark",
       label: "Escuro",
-      desc: "Visual original do radar — ideal à noite.",
+      desc: "Mesa escura, para a noite.",
       icon: Moon,
-      preview: "bg-[#0c0c10] border-[#fff]/15",
+      preview: "bg-[#0b0c09] border-[#fff]/15",
     },
     {
       key: "light",
       label: "Claro",
-      desc: "Alto contraste para uso diurno.",
+      desc: "Papel claro, o padrão do sistema.",
       icon: Sun,
-      preview: "bg-[#fff] border-black/15",
+      preview: "bg-[#f3f3ee] border-black/15",
     },
   ];
 
@@ -135,4 +135,4 @@ export function ThemeSelector() {
 }
 
 /** Script (string) executado antes da hidratação para evitar flash de tema. */
-export const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("${STORAGE_KEY}");var d=t!=="light";document.documentElement.classList.toggle("light",t==="light");document.documentElement.classList.toggle("dark",d);}catch(e){}})();`;
+export const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("${STORAGE_KEY}");var d=t==="dark";document.documentElement.classList.toggle("light",!d);document.documentElement.classList.toggle("dark",d);}catch(e){}})();`;

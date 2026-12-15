@@ -79,7 +79,7 @@ function OrcamentosConteudo() {
     <div className="space-y-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="font-display text-[30px] font-semibold leading-[1.05] tracking-[-0.035em] text-white md:text-[34px]">Orçamentos</h1>
+          <h1 className="font-serif text-[40px] font-normal leading-[0.95] tracking-[-0.02em] text-white md:text-[48px]">Orçamentos</h1>
           <p className="mt-2 text-[14.5px] text-zinc-400">
             Monte, mande pelo WhatsApp ou e-mail e acompanhe quando o cliente abre e aprova.
           </p>

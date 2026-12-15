@@ -1,23 +1,42 @@
 @import "tailwindcss";
 @import "leaflet/dist/leaflet.css";
 
+/* Kreativ.ae - Digital Agency — Redesign v2 "Mesa de operação".
+   Escuro: mesa de noite (#0B0C09). Claro (padrão): papel #F3F3EE. */
 @theme {
   --color-volt: #d1f64b;
-  --color-volt-dim: #a9cc36;
-  --color-ink: #07070a;
-  --color-panel: #0e0e12;
-  --color-raised: #15151b;
-  --color-onvolt: #101206;
+  --color-volt-dim: #b9e02e;
+  --color-ink: #0b0c09;
+  --color-panel: #141511;
+  --color-raised: #1c1d19;
+  --color-sheet: #10110e;
+  --color-onvolt: #0f100c;
+  --color-white: #f2f2ec;
+  --color-zinc-100: #f2f2ec;
+  --color-zinc-200: #e2e2da;
+  --color-zinc-300: #c6c8bf;
+  --color-zinc-400: #9ea195;
+  --color-zinc-500: #84877c;
+  --color-zinc-600: #6b6e64;
+  --color-zinc-700: #4a4c45;
+  --color-zinc-800: #2c2d29;
+  --color-zinc-900: #1b1c19;
+  --radius-control: 9px;
+  --radius-card: 12px;
+  --radius-panel: 16px;
 }
 
 @theme inline {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-grotesk), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-instrument), ui-serif, Georgia, serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 :root {
   --grid-c: rgb(255 255 255 / 0.035);
+  --scrim: rgb(0 0 0 / 0.6);
+  --shadow-float: 0 40px 100px -30px rgb(0 0 0 / 0.8), 0 0 0 1px rgb(255 255 255 / 0.06);
 }
 
 html {
@@ -30,40 +49,40 @@ html.light {
   color-scheme: light;
   --color-ink: #f3f3ee;
   --color-panel: #ffffff;
-  --color-raised: #f1f1ec;
-  --color-white: #101206;
+  --color-raised: #f6f6f1;
+  --color-sheet: #fbfbf8;
+  --color-white: #0f100c;
   /* Volt como texto/linha vira verde escuro (contraste no papel); como
      preenchimento continua #d1f64b com texto escuro — ver .bg-volt abaixo. */
-  --color-volt: #3f7a06;
-  --color-volt-dim: #2f5c00;
-  --color-onvolt: #101206;
-  /* inverted neutrals */
-  --color-zinc-100: #1a1c22;
-  --color-zinc-200: #262932;
-  --color-zinc-300: #3c414d;
-  --color-zinc-400: #50545c;
-  --color-zinc-500: #61656f;
-  --color-zinc-600: #757983;
-  --color-zinc-700: #9aa2ae;
-  --color-zinc-800: #c3c8d1;
-  --color-zinc-900: #e6e8ec;
-  /* accent adjustments for light backgrounds */
-  --color-rose-300: #be123c;
-  --color-rose-400: #e11d48;
+  --color-volt: #3b6500;
+  --color-volt-dim: #2d4f00;
+  --color-onvolt: #0f100c;
+  /* Tinta, Grafite, Névoa e Linha */
+  --color-zinc-100: #0f100c;
+  --color-zinc-200: #1f211b;
+  --color-zinc-300: #3a3d35;
+  --color-zinc-400: #4f5249;
+  --color-zinc-500: #6a6d64;
+  --color-zinc-600: #85887e;
+  --color-zinc-700: #a6a89f;
+  --color-zinc-800: #d9d9d1;
+  --color-zinc-900: #e3e3dc;
+  --color-rose-300: #b42318;
+  --color-rose-400: #c8321f;
   --color-amber-300: #b45309;
-  --color-emerald-300: #047857;
-  --color-emerald-400: #059669;
+  --color-emerald-300: #3b6500;
+  --color-emerald-400: #4d7f0a;
   --color-sky-300: #0369a1;
   --color-sky-400: #0284c7;
   --color-violet-300: #6d28d9;
   --color-fuchsia-300: #a21caf;
   --color-fuchsia-400: #c026d3;
-  /* Usados como texto sobre fundos claros translucidos (avisos). */
   --color-amber-200: #92400e;
   --color-rose-200: #9f1239;
-  /* Inverte: o "visto" fica sobre o balao volt, que no tema claro e verde escuro. */
   --color-sky-700: #7dd3fc;
-  --grid-c: rgb(10 10 15 / 0.045);
+  --grid-c: rgb(15 16 12 / 0.045);
+  --scrim: rgb(15 16 12 / 0.42);
+  --shadow-float: 0 40px 100px -30px rgb(15 16 12 / 0.55), 0 0 0 1px rgb(15 16 12 / 0.06);
 }
 
 /*
@@ -143,12 +162,12 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #232329;
+  background: #2c2d29;
   border-radius: 999px;
   border: 3px solid var(--color-ink);
 }
 html.light ::-webkit-scrollbar-thumb {
-  background: #c6c9d1;
+  background: #d0d0c8;
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #33333b;
@@ -267,7 +286,7 @@ button:disabled:is(.bg-volt, [class*="border-white/"]) {
   box-shadow: none;
 }
 button.bg-volt:disabled {
-  background-color: #1f1f26;
+  background-color: #23241f;
   color: #6b6f78;
 }
 html.light button.bg-volt:disabled {
@@ -276,6 +295,67 @@ html.light button.bg-volt:disabled {
 }
 button[class*="border-white/"]:disabled {
   color: var(--color-zinc-600);
+}
+
+/* ---------- v2: botões e sobreposições ---------- */
+/* Kreativ.ae - Digital Agency */
+.kr-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.kr-btn:disabled { cursor: not-allowed; opacity: 0.55; }
+.kr-btn-pri { background: #d1f64b; color: #0f100c; box-shadow: inset 0 0 0 1px rgb(15 16 12 / 0.08), 0 1px 2px rgb(15 16 12 / 0.12); }
+.kr-btn-pri:not(:disabled):hover { background: #c6ee35; }
+.kr-btn-ink { background: var(--color-white); color: var(--color-ink); }
+.kr-btn-ink:not(:disabled):hover { opacity: 0.88; }
+.kr-btn-sec { background: var(--color-panel); color: var(--color-zinc-200); border: 1px solid color-mix(in oklab, var(--color-white) 14%, transparent); }
+.kr-btn-sec:not(:disabled):hover { border-color: color-mix(in oklab, var(--color-white) 26%, transparent); }
+.kr-btn-ghost { background: transparent; color: var(--color-zinc-400); padding: 0 8px; }
+.kr-btn-ghost:hover { color: var(--color-white); }
+.kr-btn-danger { background: #b42318; color: #fff; }
+.kr-btn-danger:not(:disabled):hover { background: #9c1d13; }
+
+/* Painel lateral: 560px à direita; no celular vira folha que sobe de baixo. */
+.kr-sheet {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(var(--sheet-w, 560px), 100vw);
+  border-left: 1px solid color-mix(in oklab, var(--color-white) 10%, transparent);
+  box-shadow: -30px 0 60px -30px rgb(15 16 12 / 0.45);
+}
+.kr-dialog { border-radius: 20px; }
+.kr-sheet-handle { display: none; }
+@media (max-width: 639px) {
+  .kr-sheet {
+    top: auto;
+    left: 0;
+    width: 100vw;
+    max-height: 92dvh;
+    border-left: 0;
+    border-radius: 24px 24px 0 0;
+    box-shadow: 0 -20px 50px -20px rgb(15 16 12 / 0.5);
+  }
+  .kr-dialog { border-radius: 24px 24px 0 0; max-height: 92dvh !important; }
+  .kr-sheet-handle {
+    display: block;
+    width: 40px;
+    height: 5px;
+    margin: 10px auto 2px;
+    border-radius: 99px;
+    background: color-mix(in oklab, var(--color-white) 22%, transparent);
+    flex: none;
+  }
 }
 
 /* Entrada da pagina: o conteudo sobe em cascata, bloco a bloco. */
@@ -290,7 +370,7 @@ button[class*="border-white/"]:disabled {
   }
 }
 .page-rise > * > * {
-  animation: kr-rise 520ms var(--ease-out) backwards;
+  animation: kr-rise 420ms var(--ease-out) backwards;
 }
 .page-rise > * > *:nth-child(1) { animation-delay: 0ms; }
 .page-rise > * > *:nth-child(2) { animation-delay: 50ms; }
@@ -362,7 +442,7 @@ html.light .noise::after {
 
 /* ---------- Leaflet theming ---------- */
 .leaflet-container {
-  background: #14141a;
+  background: #141511;
   font-family: var(--font-sans);
 }
 html:not(.light) .leaflet-tile-pane {

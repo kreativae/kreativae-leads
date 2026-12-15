@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm, useToast } from "@/components/ui/overlay";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
@@ -41,6 +42,8 @@ interface PasskeyRow {
 }
 
 function ContaInner() {
+  const confirmar = useConfirm();
+  const avisar = useToast();
   const router = useRouter();
   const sp = useSearchParams();
   const forced = sp.get("forcar") === "1";
@@ -115,7 +118,7 @@ function ContaInner() {
       if (which === "panel") setPanelEnabled(data.enabled ?? next);
       else setEasterEggEnabled(data.enabled ?? next);
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Erro.");
+      avisar({ tone: "erro", message: err instanceof Error ? err.message : "Erro." });
     } finally {
       setDebugBusy(null);
     }
@@ -147,14 +150,14 @@ function ContaInner() {
       if (!verifyData.ok) throw new Error(verifyData.error ?? "Falha ao cadastrar.");
       loadPasskeys();
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Não foi possível cadastrar a chave.");
+      avisar({ tone: "erro", message: err instanceof Error ? err.message : "Não foi possível cadastrar a chave." });
     } finally {
       setPasskeyBusy(false);
     }
   }
 
   async function removePasskey(id: string) {
-    if (!confirm("Remover esta chave de acesso?")) return;
+    if (!(await confirmar({ title: "Remover esta chave de acesso?", body: "Este aparelho volta a entrar só com senha.", confirmLabel: "Remover chave" }))) return;
     await fetch(`/api/auth/webauthn/credentials?id=${encodeURIComponent(id)}`, { method: "DELETE" });
     loadPasskeys();
   }
@@ -210,7 +213,7 @@ function ContaInner() {
       loadMe();
     } catch (err) {
       setPwMsg(null);
-      alert(err instanceof Error ? err.message : "Erro.");
+      avisar({ tone: "erro", message: err instanceof Error ? err.message : "Erro." });
     } finally {
       setTotpBusy(false);
     }
@@ -235,7 +238,7 @@ function ContaInner() {
       setDisableCode("");
       loadMe();
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Erro.");
+      avisar({ tone: "erro", message: err instanceof Error ? err.message : "Erro." });
     } finally {
       setTotpBusy(false);
     }
@@ -258,7 +261,7 @@ function ContaInner() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-[30px] font-semibold leading-[1.05] tracking-[-0.035em] text-white md:text-[34px]">
+        <h1 className="font-serif text-[40px] font-normal leading-[0.95] tracking-[-0.02em] text-white md:text-[48px]">
           {me.name}
         </h1>
         <p className="mt-1.5 text-[14px] text-zinc-400">
