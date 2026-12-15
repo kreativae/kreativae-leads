@@ -15,6 +15,7 @@ import {
   Eye,
   ExternalLink,
   FileSignature,
+  ReceiptText,
   Loader2,
   Mail,
   MessageCircle,
@@ -936,6 +937,14 @@ function Editor({ id }: { id: string }) {
                   className="ml-2 mt-3 inline-flex items-center gap-1.5 rounded-full border border-volt/30 px-3.5 py-2 text-[12px] font-bold text-volt"
                 >
                   <FileSignature className="h-3.5 w-3.5" /> Gerar contrato
+                </Link>
+              )}
+              {meta.status === "approved" && (
+                <Link
+                  href={`/faturas?novo=1&orcamento=${meta.id}`}
+                  className="ml-2 mt-3 inline-flex items-center gap-1.5 rounded-full border border-white/[0.12] px-3.5 py-2 text-[12px] font-bold text-zinc-200 hover:text-white"
+                >
+                  <ReceiptText className="h-3.5 w-3.5" /> Gerar fatura
                 </Link>
               )}
               <div className="mt-4 flex gap-2 border-t border-white/[0.06] pt-4">

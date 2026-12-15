@@ -69,7 +69,7 @@ export function QuoteActions({
           <button
             type="button"
             onClick={() => window.print()}
-            className={`${btn} border border-white/20 text-white`}
+            className={`${btn} border border-[#ffffff38] hover:bg-[#ffffff14] text-white`}
           >
             <Download className="h-4 w-4" />
             Baixar PDF
@@ -79,7 +79,7 @@ export function QuoteActions({
               <button
                 type="button"
                 onClick={() => setModo("reject")}
-                className={`${btn} border border-white/20 text-white/80`}
+                className={`${btn} border border-[#ffffff38] hover:bg-[#ffffff14] text-white/80`}
               >
                 Recusar
               </button>

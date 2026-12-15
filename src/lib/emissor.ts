@@ -14,9 +14,28 @@ export interface Emissor {
   bic: string;
   /** Chave Pix: aparece nos orçamentos em BRL. */
   pix: string;
+  /** Texto abaixo do logo nos documentos (vazio = padrão). */
+  assinatura: string;
+  /** Prefixo do número das faturas (ex.: "KR" → KR90). */
+  prefixoFatura: string;
+  /** Número a partir do qual as faturas continuam (vazio = segue a sequência). */
+  proximaFatura: string;
 }
 
-export const EMISSOR_VAZIO: Emissor = { nome: "", morada: "", email: "", documento: "", iban: "", bic: "", pix: "" };
+export const ASSINATURA_PADRAO = "kreativ.ae · sites, marcas e presença digital";
+
+export const EMISSOR_VAZIO: Emissor = {
+  nome: "",
+  morada: "",
+  email: "",
+  documento: "",
+  iban: "",
+  bic: "",
+  pix: "",
+  assinatura: "",
+  prefixoFatura: "",
+  proximaFatura: "",
+};
 
 export function lerEmissor(raw: string | null | undefined): Emissor {
   if (!raw) return { ...EMISSOR_VAZIO };
@@ -31,6 +50,9 @@ export function lerEmissor(raw: string | null | undefined): Emissor {
       iban: s("iban"),
       bic: s("bic"),
       pix: s("pix"),
+      assinatura: s("assinatura").slice(0, 120),
+      prefixoFatura: s("prefixoFatura").slice(0, 12),
+      proximaFatura: s("proximaFatura").replace(/\D/g, "").slice(0, 9),
     };
   } catch {
     return { ...EMISSOR_VAZIO };

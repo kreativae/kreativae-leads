@@ -9,7 +9,7 @@ import {
   type DiscountType,
 } from "@/lib/quotes";
 import { formatarDocumento } from "@/lib/clients";
-import { emissorPreenchido, formatarIban, nomePais, type Emissor } from "@/lib/emissor";
+import { ASSINATURA_PADRAO, emissorPreenchido, formatarIban, nomePais, type Emissor } from "@/lib/emissor";
 
 /**
  * O orçamento como o cliente vê — mesma folha na página pública, na
@@ -89,9 +89,19 @@ function Paragrafos({ texto }: { texto: string }) {
   );
 }
 
-export function QuoteDocument({ q }: { q: QuoteDocData }) {
+/** Modo fatura: mesmo documento, com número da fatura, via (Original/Cópia) e vencimento. */
+export interface FaturaDoc {
+  codigo: string;
+  via: "original" | "copia";
+  emitidaEm: string;
+  vencimento: string | null;
+  estado: string; // issued | paid | cancelled
+}
+
+export function QuoteDocument({ q, fatura }: { q: QuoteDocData; fatura?: FaturaDoc }) {
   const pt = q.client.country === "PT";
-  const nomeDoc = pt ? "Proposta" : "Orçamento";
+  const nomeDoc = fatura ? "Fatura" : pt ? "Proposta" : "Orçamento";
+  const assinatura = q.emissor?.assinatura?.trim() || ASSINATURA_PADRAO;
   const moeda = (c: number) => formatarMoeda(c, q.currency);
   const t = calcularTotais(
     q.items.map((i) => ({ ...i, billing: i.billing as Billing })),
@@ -121,14 +131,28 @@ export function QuoteDocument({ q }: { q: QuoteDocData }) {
       <header className="flex flex-wrap items-start justify-between gap-6 border-b border-black/[0.08] pb-7">
         <div className="text-[#101206]">
           <LogoKreativ className="h-7 w-auto" />
-          <p className="mt-2 text-[12px] text-[#6b707a]">kreativ.ae · sites, marcas e presença digital</p>
+          <p className="mt-2 text-[12px] text-[#6b707a]">{assinatura}</p>
         </div>
         <div className="sm:text-right">
+          {fatura && (
+            <p className="mb-2 inline-block rounded-md border-[1.5px] border-[#101206] px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-[0.22em] text-[#101206]">
+              {fatura.via === "original" ? "Original" : "Cópia"}
+            </p>
+          )}
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6b707a]">{nomeDoc}</p>
-          <p className="font-display text-[22px] font-bold tracking-tight">{numeroOrcamento(q.number)}</p>
-          <p className="mt-1 text-[12.5px] text-[#6b707a]">{dataBr(q.sentAt ?? q.createdAt, q.client.country)}</p>
+          <p className="font-display text-[22px] font-bold tracking-tight">
+            {fatura ? `#${fatura.codigo}` : numeroOrcamento(q.number)}
+          </p>
+          <p className="mt-1 text-[12.5px] text-[#6b707a]">
+            {dataBr(fatura ? fatura.emitidaEm : (q.sentAt ?? q.createdAt), q.client.country)}
+          </p>
         </div>
       </header>
+      {fatura?.estado === "cancelled" && (
+        <p className="mt-5 rounded-xl border border-[#d24b4b]/30 bg-[#fdf0f0] px-4 py-2.5 text-center text-[12px] font-bold uppercase tracking-[0.2em] text-[#8a2a2a]">
+          Fatura anulada
+        </p>
+      )}
 
       <section className="grid gap-x-10 gap-y-6 py-7 sm:grid-cols-2">
         {/* De: quem emite (vem de Ajustes). */}
@@ -168,9 +192,17 @@ export function QuoteDocument({ q }: { q: QuoteDocData }) {
           )}
         </div>
         <div className={emissor ? "sm:col-span-2" : "sm:text-right"}>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6b707a]">Validade</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6b707a]">
+            {fatura ? "Vencimento" : "Validade"}
+          </p>
           <p className="mt-1.5 text-[14px]">
-            {q.validUntil ? `Até ${dataBr(q.validUntil, q.client.country)}` : "Sem prazo definido"}
+            {fatura
+              ? fatura.vencimento
+                ? dataBr(fatura.vencimento, q.client.country)
+                : "Pronto pagamento"
+              : q.validUntil
+                ? `Até ${dataBr(q.validUntil, q.client.country)}`
+                : "Sem prazo definido"}
           </p>
         </div>
       </section>

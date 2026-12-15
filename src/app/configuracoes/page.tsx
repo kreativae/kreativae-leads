@@ -1,7 +1,7 @@
 "use client";
 
 import { useConfirm, useToast } from "@/components/ui/overlay";
-import { EMISSOR_VAZIO, formatarIban, type Emissor } from "@/lib/emissor";
+import { ASSINATURA_PADRAO, EMISSOR_VAZIO, formatarIban, type Emissor } from "@/lib/emissor";
 import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import {
@@ -607,7 +607,7 @@ export default function ConfiguracoesPage() {
           <Section
             icon={Landmark}
             title="Dados de faturação"
-            desc="Saem no bloco “De” dos orçamentos. IBAN/BIC aparecem nos orçamentos em euro; Pix, nos em real."
+            desc="Saem nos orçamentos e faturas: o bloco “De”, o texto abaixo do logo e os dados para pagamento (IBAN/BIC em euro, Pix em real)."
           >
             <DadosFaturacao />
           </Section>
@@ -2016,6 +2016,17 @@ function DadosFaturacao() {
 
   return (
     <div className="space-y-3">
+      <label className="block">
+        <span className={rotulo}>Texto abaixo do logo</span>
+        <input
+          value={e.assinatura}
+          onChange={(ev) => set("assinatura", ev.target.value)}
+          maxLength={120}
+          placeholder={ASSINATURA_PADRAO}
+          className={campo}
+        />
+        <span className="mt-1 block text-[11.5px] text-zinc-500">Vazio = “{ASSINATURA_PADRAO}”.</span>
+      </label>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block">
           <span className={rotulo}>Nome ou razão social</span>
@@ -2061,6 +2072,34 @@ function DadosFaturacao() {
         <span className={rotulo}>Chave Pix (orçamentos em real)</span>
         <input value={e.pix} onChange={(ev) => set("pix", ev.target.value)} placeholder="E-mail, telefone, CPF/CNPJ ou chave aleatória" className={campo} />
       </label>
+      <div className="grid gap-3 border-t border-white/[0.06] pt-3 sm:grid-cols-2">
+        <label className="block">
+          <span className={rotulo}>Prefixo das faturas</span>
+          <input
+            value={e.prefixoFatura}
+            onChange={(ev) => set("prefixoFatura", ev.target.value)}
+            maxLength={12}
+            placeholder="KR"
+            className={`${campo} font-mono`}
+          />
+          <span className="mt-1 block text-[11.5px] text-zinc-500">
+            Ex.: KR → #KR{Number(e.proximaFatura) || 1}. Vazio = FT-0001.
+          </span>
+        </label>
+        <label className="block">
+          <span className={rotulo}>Continuar a numeração a partir de</span>
+          <input
+            value={e.proximaFatura}
+            onChange={(ev) => set("proximaFatura", ev.target.value.replace(/\D/g, ""))}
+            inputMode="numeric"
+            placeholder="1"
+            className={`${campo} font-mono`}
+          />
+          <span className="mt-1 block text-[11.5px] text-zinc-500">
+            Para seguir a sua sequência atual. Nunca reaproveita um número já usado.
+          </span>
+        </label>
+      </div>
       {erro && <p className="text-[12.5px] text-rose-300">{erro}</p>}
       <div className="flex justify-end">
         <button type="button" onClick={salvar} disabled={salvando} className="kr-btn kr-btn-pri">

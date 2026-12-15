@@ -16,6 +16,7 @@ import {
   Crosshair,
   FilePlus2,
   FileSignature,
+  ReceiptText,
   FileText,
   Home,
   LogOut,
@@ -36,8 +37,9 @@ import { LogoKreativ } from "./logo";
 import { Kbd, OverlayProvider, Portal } from "./ui/overlay";
 
 const AUTH_PATHS = ["/login", "/registrar"];
-/** Páginas abertas por quem está de fora (cliente vendo orçamento): sem menu nem chamadas internas. */
-const PUBLIC_PAGE_PREFIXES = ["/p/", "/c/"];
+/** Páginas de documento sem menu: as que o cliente abre (orçamento, contrato) e a fatura
+ *  para baixar (esta continua exigindo login — o middleware não a lista como pública). */
+const PUBLIC_PAGE_PREFIXES = ["/p/", "/c/", "/fatura/"];
 function paginaPublica(pathname: string): boolean {
   return PUBLIC_PAGE_PREFIXES.some((p) => pathname.startsWith(p));
 }
@@ -115,7 +117,7 @@ const NAV: NavItem[] = [
   { href: "/buscar", label: "Prospectar", icon: Crosshair, match: ["/buscar", "/buscador", "/comandos", "/ia", "/pesquisas"] },
   { href: "/leads", label: "Pipeline", icon: SquareKanban, match: ["/leads", "/crm"] },
   { href: "/clientes", label: "Clientes", icon: Briefcase, match: ["/clientes"] },
-  { href: "/orcamentos", label: "Propostas", icon: FileText, match: ["/orcamentos", "/contratos"] },
+  { href: "/orcamentos", label: "Propostas", icon: FileText, match: ["/orcamentos", "/contratos", "/faturas"] },
   { href: "/agenda", label: "Agenda", icon: CalendarDays, match: ["/agenda"] },
   { href: "/conversas", label: "Conversas", icon: MessageSquare, match: ["/conversas"] },
 ];
@@ -137,6 +139,7 @@ const ABAS: Record<string, Aba[]> = {
   Propostas: [
     { href: "/orcamentos", label: "Orçamentos" },
     { href: "/contratos", label: "Contratos" },
+    { href: "/faturas", label: "Faturas" },
   ],
   Ajustes: [
     { href: "/configuracoes", label: "Geral", exact: true },
@@ -164,6 +167,7 @@ const CRIAR: { href: string; label: string; desc: string; icon: LucideIcon }[] =
   { href: "/agenda?novo=1", label: "Compromisso", desc: "Ligação, reunião, entrega", icon: CalendarPlus },
   { href: "/orcamentos/novo", label: "Orçamento", desc: "Proposta com itens e valores", icon: FilePlus2 },
   { href: "/contratos?novo=1", label: "Contrato", desc: "A partir de uma proposta", icon: FileSignature },
+  { href: "/faturas?novo=1", label: "Fatura", desc: "Original e Cópia em PDF", icon: ReceiptText },
   { href: "/buscar", label: "Busca de leads", desc: "Encontrar empresas no mapa", icon: Crosshair },
 ];
 

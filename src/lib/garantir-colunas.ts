@@ -291,3 +291,37 @@ export function garantirColunasWaAccounts(): Promise<void> {
   });
   return prontoWa;
 }
+
+let prontoFaturas: Promise<void> | null = null;
+
+/** Kreativ.ae - Digital Agency — Tabela de faturas (ver migração 0017_faturas). */
+export function garantirTabelasFaturas(): Promise<void> {
+  prontoFaturas ??= (async () => {
+    await garantirTabelasOrcamentos();
+    await db.execute(sql`
+      create table if not exists "invoices" (
+        "id" uuid primary key default gen_random_uuid() not null,
+        "number" integer not null,
+        "code" text not null,
+        "quote_id" uuid references "quotes"("id") on delete set null,
+        "client_id" uuid not null references "clients"("id") on delete restrict,
+        "status" text default 'issued' not null,
+        "currency" text default 'BRL' not null,
+        "total_cents" integer default 0 not null,
+        "issued_on" date not null,
+        "due_on" date,
+        "snapshot" jsonb not null,
+        "paid_at" timestamp with time zone,
+        "cancelled_at" timestamp with time zone,
+        "created_by" uuid references "users"("id") on delete set null,
+        "created_at" timestamp with time zone default now() not null,
+        "updated_at" timestamp with time zone default now() not null
+      )
+    `);
+    await db.execute(sql`create unique index if not exists "invoices_number_key" on "invoices" ("number")`);
+  })().catch((err) => {
+    prontoFaturas = null;
+    throw err;
+  });
+  return prontoFaturas;
+}

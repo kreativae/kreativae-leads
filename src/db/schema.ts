@@ -537,6 +537,36 @@ export const contractTemplates = pgTable("contract_templates", {
  * o modelo depois não mexe em contratos já criados) e os valores dos campos.
  * No aceite pelo link fica gravado o texto exato que foi aceito + hash.
  */
+// Kreativ.ae - Digital Agency — Faturas: emitidas a partir de um orçamento.
+// O documento fica congelado em "snapshot" (itens, cliente, emissor) na
+// emissão, para mudanças posteriores no orçamento ou no cliente não alterarem
+// uma fatura já emitida.
+export const invoices = pgTable(
+  "invoices",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    number: integer("number").notNull(),
+    // Número como sai no documento, com o prefixo da época (ex.: KR89).
+    code: text("code").notNull(),
+    quoteId: uuid("quote_id").references(() => quotes.id, { onDelete: "set null" }),
+    clientId: uuid("client_id")
+      .notNull()
+      .references(() => clients.id, { onDelete: "restrict" }),
+    status: text("status").notNull().default("issued"), // issued | paid | cancelled
+    currency: text("currency").notNull().default("BRL"),
+    totalCents: integer("total_cents").notNull().default(0),
+    issuedOn: date("issued_on").notNull(),
+    dueOn: date("due_on"),
+    snapshot: jsonb("snapshot").notNull(),
+    paidAt: timestamp("paid_at", { withTimezone: true }),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("invoices_number_key").on(t.number)],
+);
+
 export const contracts = pgTable(
   "contracts",
   {

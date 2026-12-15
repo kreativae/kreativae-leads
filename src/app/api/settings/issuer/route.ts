@@ -27,7 +27,10 @@ export async function PUT(req: Request) {
   if (iban && !/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(iban)) {
     return NextResponse.json({ ok: false, error: "IBAN inválido: confira as letras do país e os números." }, { status: 400 });
   }
-  const limpo = { ...e, iban, bic: e.bic.trim().toUpperCase() };
+  const prefixo = e.prefixoFatura.trim();
+  if (prefixo && !/^[A-Za-z0-9 ./-]{1,12}$/.test(prefixo))
+    return NextResponse.json({ ok: false, error: "Prefixo da fatura: use só letras, números, espaço, ponto, barra ou hífen." }, { status: 400 });
+  const limpo = { ...e, iban, bic: e.bic.trim().toUpperCase(), assinatura: e.assinatura.trim(), prefixoFatura: prefixo };
   await setSetting("issuer_profile", JSON.stringify(limpo));
   return NextResponse.json({ ok: true, emissor: limpo });
 }
