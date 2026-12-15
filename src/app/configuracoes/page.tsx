@@ -1,6 +1,7 @@
 "use client";
 
-import { useConfirm } from "@/components/ui/overlay";
+import { useConfirm, useToast } from "@/components/ui/overlay";
+import { EMISSOR_VAZIO, formatarIban, type Emissor } from "@/lib/emissor";
 import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import {
@@ -16,6 +17,7 @@ import {
   Mail,
   MessageSquare,
   Palette,
+  Landmark,
   Pencil,
   Phone,
   Plus,
@@ -599,6 +601,15 @@ export default function ConfiguracoesPage() {
             className="min-[1600px]:[column-span:all]"
           >
             <ThemeSelector />
+          </Section>
+
+          {/* Dados de faturação */}
+          <Section
+            icon={Landmark}
+            title="Dados de faturação"
+            desc="Saem no bloco “De” dos orçamentos. IBAN/BIC aparecem nos orçamentos em euro; Pix, nos em real."
+          >
+            <DadosFaturacao />
           </Section>
 
           {/* Fonte de dados */}
@@ -1963,6 +1974,100 @@ function StatusChip({
         {label}
       </div>
       <div className="mt-1 text-[11.5px] text-zinc-500">{detail}</div>
+    </div>
+  );
+}
+
+/** Quem emite: nome, morada, e-mail, nº fiscal e dados para pagamento (IBAN/BIC em euro, Pix em real). */
+function DadosFaturacao() {
+  const avisar = useToast();
+  const [e, setE] = useState<Emissor | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  useEffect(() => {
+    fetch("/api/settings/issuer", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d: { emissor?: Emissor }) => setE(d.emissor ?? { ...EMISSOR_VAZIO }))
+      .catch(() => setE({ ...EMISSOR_VAZIO }));
+  }, []);
+  if (!e) return <div className="h-40 animate-pulse rounded-xl bg-white/[0.03]" />;
+
+  const campo = "mt-1.5 h-10 w-full rounded-[10px] border border-white/[0.14] bg-panel px-3 text-[13.5px] text-zinc-100 outline-none focus:border-volt/50";
+  const rotulo = "text-[12.5px] font-semibold text-zinc-200";
+  const set = (k: keyof Emissor, v: string) => setE((x) => (x ? { ...x, [k]: v } : x));
+
+  async function salvar() {
+    setSalvando(true);
+    setErro(null);
+    const res = await fetch("/api/settings/issuer", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(e),
+    });
+    const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; emissor?: Emissor };
+    setSalvando(false);
+    if (!d.ok) {
+      setErro(d.error ?? "Não foi possível salvar.");
+      return;
+    }
+    if (d.emissor) setE(d.emissor);
+    avisar("Dados de faturação salvos");
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block">
+          <span className={rotulo}>Nome ou razão social</span>
+          <input value={e.nome} onChange={(ev) => set("nome", ev.target.value)} placeholder="Seu nome completo" className={campo} />
+        </label>
+        <label className="block">
+          <span className={rotulo}>E-mail</span>
+          <input value={e.email} onChange={(ev) => set("email", ev.target.value)} placeholder="contato@seudominio.com" className={campo} />
+        </label>
+      </div>
+      <label className="block">
+        <span className={rotulo}>Morada</span>
+        <textarea
+          value={e.morada}
+          onChange={(ev) => set("morada", ev.target.value)}
+          rows={3}
+          placeholder={"Rua, número\nCidade - Estado - País"}
+          className={`${campo} h-auto resize-none py-2.5`}
+        />
+        <span className="mt-1 block text-[11.5px] text-zinc-500">Cada linha sai numa linha do documento.</span>
+      </label>
+      <label className="block">
+        <span className={rotulo}>Nº fiscal (opcional)</span>
+        <input value={e.documento} onChange={(ev) => set("documento", ev.target.value)} placeholder="Ex.: NIF 123456789 ou CPF/CNPJ" className={campo} />
+      </label>
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <label className="block">
+          <span className={rotulo}>IBAN (orçamentos em euro)</span>
+          <input
+            value={e.iban}
+            onChange={(ev) => set("iban", ev.target.value)}
+            onBlur={() => set("iban", formatarIban(e.iban))}
+            placeholder="PT50 0000 0000 0000 0000 0000 0"
+            className={`${campo} font-mono`}
+          />
+        </label>
+        <label className="block">
+          <span className={rotulo}>BIC / SWIFT</span>
+          <input value={e.bic} onChange={(ev) => set("bic", ev.target.value)} placeholder="XXXXPTPL" className={`${campo} font-mono uppercase`} />
+        </label>
+      </div>
+      <label className="block">
+        <span className={rotulo}>Chave Pix (orçamentos em real)</span>
+        <input value={e.pix} onChange={(ev) => set("pix", ev.target.value)} placeholder="E-mail, telefone, CPF/CNPJ ou chave aleatória" className={campo} />
+      </label>
+      {erro && <p className="text-[12.5px] text-rose-300">{erro}</p>}
+      <div className="flex justify-end">
+        <button type="button" onClick={salvar} disabled={salvando} className="kr-btn kr-btn-pri">
+          {salvando && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+          Salvar dados
+        </button>
+      </div>
     </div>
   );
 }

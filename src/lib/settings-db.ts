@@ -33,6 +33,7 @@ export const SETTING_KEYS = [
   "vercel_api_token",
   "nav_order", // JSON com a ordem dos hrefs do menu lateral — compartilhada, nao por navegador
   "comandos_modelos", // JSON com os modelos salvos da aba Comandos — compartilhados entre a equipe
+  "issuer_profile", // JSON com os dados de quem emite orçamentos (nome, morada, IBAN/BIC, Pix) — ver lib/emissor.ts
 ] as const;
 
 export type SettingKey = (typeof SETTING_KEYS)[number];

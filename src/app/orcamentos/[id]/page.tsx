@@ -36,11 +36,20 @@ import {
 } from "@/lib/quotes";
 import { STATUS_UI } from "@/lib/quotes-ui";
 import { QuoteDocument, type QuoteDocData } from "@/components/quote-document";
+import type { Emissor } from "@/lib/emissor";
 
 interface ClienteOpt {
   id: string;
   name: string;
   country: string;
+  legalName: string | null;
+  document: string | null;
+  docType: string | null;
+  address: string | null;
+  neighborhood: string | null;
+  postcode: string | null;
+  city: string | null;
+  state: string | null;
   email: string | null;
   billingEmail: string | null;
   whatsapp: string | null;
@@ -129,6 +138,7 @@ function Editor({ id }: { id: string }) {
   const sp = useSearchParams();
   const novo = id === "novo";
   const [clientes, setClientes] = useState<ClienteOpt[]>([]);
+  const [emissor, setEmissor] = useState<Emissor | null>(null);
   const [f, setF] = useState<Form | null>(novo ? { ...VAZIO, clientId: sp.get("cliente") ?? "" } : null);
   const [meta, setMeta] = useState<Meta | null>(null);
   const [sujo, setSujo] = useState(false);
@@ -139,6 +149,10 @@ function Editor({ id }: { id: string }) {
   const [emailPara, setEmailPara] = useState<string | null>(null);
 
   useEffect(() => {
+    fetch("/api/settings/issuer", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d: { emissor?: Emissor }) => setEmissor(d.emissor ?? null))
+      .catch(() => undefined);
     fetch("/api/clients?status=active", { cache: "no-store" })
       .then((r) => r.json())
       .then((d: { clients?: ClienteOpt[] }) => setClientes(d.clients ?? []))
@@ -408,15 +422,20 @@ function Editor({ id }: { id: string }) {
     items: itensCalc.filter((i) => i.description),
     client: {
       name: cliente?.name ?? "Cliente",
-      legalName: null,
-      document: null,
-      docType: null,
-      email: null,
-      city: null,
-      state: null,
+      legalName: cliente?.legalName ?? null,
+      document: cliente?.document ?? null,
+      docType: cliente?.docType ?? null,
+      email: cliente?.email ?? null,
+      billingEmail: cliente?.billingEmail ?? null,
+      address: cliente?.address ?? null,
+      neighborhood: cliente?.neighborhood ?? null,
+      postcode: cliente?.postcode ?? null,
+      city: cliente?.city ?? null,
+      state: cliente?.state ?? null,
       country: cliente?.country ?? "BR",
     },
     contactName: meta?.contactName ?? null,
+    emissor,
   };
 
   return (

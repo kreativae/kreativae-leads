@@ -471,6 +471,11 @@ html.light .leaflet-control-attribution {
 }
 
 /* ---------- Orçamento (página pública /p/... e PDF) ---------- */
+/* A folha é sempre papel branco: no tema claro o token "white" vira tinta,
+   então aqui ele volta a ser branco de verdade (bg-white = folha). */
+.doc-folha {
+  --color-white: #ffffff;
+}
 /* Documento é sempre claro, mesmo com o app no tema escuro (senão a margem
    da folha no PDF sai preta). */
 :root:has(.doc-publico) {

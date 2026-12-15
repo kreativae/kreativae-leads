@@ -1,0 +1,56 @@
+/* Kreativ.ae - Digital Agency — Dados de quem emite orçamentos e contratos
+   (você), guardados em Ajustes como um JSON só (chave "issuer_profile"). */
+
+export interface Emissor {
+  /** Nome completo ou razão social. */
+  nome: string;
+  /** Morada, uma linha por linha do documento. */
+  morada: string;
+  email: string;
+  /** CPF/CNPJ/NIF de quem emite (opcional). */
+  documento: string;
+  /** Dados bancários em euro: aparecem nos orçamentos em EUR. */
+  iban: string;
+  bic: string;
+  /** Chave Pix: aparece nos orçamentos em BRL. */
+  pix: string;
+}
+
+export const EMISSOR_VAZIO: Emissor = { nome: "", morada: "", email: "", documento: "", iban: "", bic: "", pix: "" };
+
+export function lerEmissor(raw: string | null | undefined): Emissor {
+  if (!raw) return { ...EMISSOR_VAZIO };
+  try {
+    const o = JSON.parse(raw) as Record<string, unknown>;
+    const s = (k: keyof Emissor) => (typeof o[k] === "string" ? (o[k] as string).slice(0, 600) : "");
+    return {
+      nome: s("nome"),
+      morada: s("morada"),
+      email: s("email"),
+      documento: s("documento"),
+      iban: s("iban"),
+      bic: s("bic"),
+      pix: s("pix"),
+    };
+  } catch {
+    return { ...EMISSOR_VAZIO };
+  }
+}
+
+export function emissorPreenchido(e: Emissor): boolean {
+  return !!(e.nome.trim() || e.morada.trim() || e.email.trim());
+}
+
+/** IBAN em grupos de 4 (DE49 1001 1001 …), como se lê num documento. */
+export function formatarIban(iban: string): string {
+  return iban.replace(/\s+/g, "").toUpperCase().replace(/(.{4})/g, "$1 ").trim();
+}
+
+const PAISES: Record<string, { pt: string; br: string }> = {
+  BR: { pt: "Brasil", br: "Brasil" },
+  PT: { pt: "Portugal", br: "Portugal" },
+};
+export function nomePais(code: string | null | undefined): string {
+  if (!code) return "";
+  return PAISES[code]?.br ?? code;
+}

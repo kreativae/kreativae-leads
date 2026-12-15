@@ -189,9 +189,12 @@ export default function ContratoPage({ params }: { params: Promise<{ id: string 
 
   const k = dados?.contract ?? null;
   const editavel = !!k && (k.status === "draft" || k.status === "sent");
+  // Moeda escolhida aqui (antes de salvar); senão a do contrato.
+  const [moedaEscolhida, setMoedaEscolhida] = useState<"BRL" | "EUR" | null>(null);
+  const moeda = moedaEscolhida ?? (k?.currency === "EUR" ? "EUR" : "BRL");
   const texto = useMemo(
-    () => (k?.acceptedText ? k.acceptedText : preencher(corpo, vars, k?.currency ?? "BRL")),
-    [k, corpo, vars],
+    () => (k?.acceptedText ? k.acceptedText : preencher(corpo, vars, moeda)),
+    [k, corpo, vars, moeda],
   );
   const pendencias = useMemo(() => (editavel ? listarProblemas(vars, corpo) : []), [editavel, vars, corpo]);
   const progresso = useMemo(() => {
@@ -229,7 +232,7 @@ export default function ContratoPage({ params }: { params: Promise<{ id: string 
       const res = await fetch(`/api/contracts/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: titulo, variables: vars, body: corpo }),
+        body: JSON.stringify({ title: titulo, variables: vars, body: corpo, currency: moeda }),
       });
       const d = (await res.json()) as { ok: boolean; error?: string; contract?: Contrato };
       if (!d.ok || !d.contract) {
@@ -498,6 +501,37 @@ export default function ContratoPage({ params }: { params: Promise<{ id: string 
                         transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
                         className="overflow-hidden"
                       >
+                        {g === "Valores" && (
+                          <div className="flex flex-wrap items-center gap-3 px-5 pb-3">
+                            <span className="text-[12.5px] font-semibold text-zinc-200">Moeda</span>
+                            <div role="radiogroup" aria-label="Moeda do contrato" className="inline-flex rounded-[10px] border border-white/[0.12] bg-panel p-0.5">
+                              {(
+                                [
+                                  ["BRL", "Real (R$)"],
+                                  ["EUR", "Euro (€)"],
+                                ] as const
+                              ).map(([m, rotulo]) => (
+                                <button
+                                  key={m}
+                                  type="button"
+                                  role="radio"
+                                  aria-checked={moeda === m}
+                                  disabled={!editavel}
+                                  onClick={() => {
+                                    setMoedaEscolhida(m);
+                                    setSujo(true);
+                                  }}
+                                  className={`h-8 rounded-[8px] px-3 text-[12.5px] font-semibold ${
+                                    moeda === m ? "bg-white text-ink" : "text-zinc-400 hover:text-white"
+                                  }`}
+                                >
+                                  {rotulo}
+                                </button>
+                              ))}
+                            </div>
+                            <span className="text-[11.5px] text-zinc-500">Muda os valores e o valor por extenso no texto.</span>
+                          </div>
+                        )}
                         <div className="grid grid-cols-2 gap-3 px-5 pb-5">
                           {campos.map((f) => (
                             <Campo
@@ -513,7 +547,7 @@ export default function ContratoPage({ params }: { params: Promise<{ id: string 
                           <p className="-mt-2 px-5 pb-5 text-[12px] text-zinc-500">
                             Etapas: {["pct_assinatura", "pct_layout", "pct_entrega"].map((p) => `${vars[p] || 0}%`).join(" + ")} ={" "}
                             {["pct_assinatura", "pct_layout", "pct_entrega"].reduce((s, p) => s + (Number(vars[p]) || 0), 0)}% de{" "}
-                            {formatarMoeda(Number(vars.valor_total), k.currency)}
+                            {formatarMoeda(Number(vars.valor_total), moeda)}
                           </p>
                         )}
                       </motion.div>

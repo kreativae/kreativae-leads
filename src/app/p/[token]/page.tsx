@@ -10,6 +10,8 @@ import { carregarOrcamento } from "@/lib/quotes-db";
 import { numeroOrcamento, vencido } from "@/lib/quotes";
 import { QuoteDocument, type QuoteDocData } from "@/components/quote-document";
 import { QuoteActions } from "./quote-actions";
+import { getSetting } from "@/lib/settings-db";
+import { lerEmissor } from "@/lib/emissor";
 
 export const dynamic = "force-dynamic";
 
@@ -53,6 +55,7 @@ export default async function OrcamentoPublico({ params }: Props) {
     items,
     client: c!,
     contactName: contact?.name ?? null,
+    emissor: lerEmissor(await getSetting("issuer_profile")),
   };
 
   return (

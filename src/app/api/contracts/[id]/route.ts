@@ -26,13 +26,13 @@ export async function GET(_req: Request, ctx: Ctx) {
   });
 }
 
-/** { title?, variables?, body? } — só enquanto o cliente não aceitou. */
+/** { title?, variables?, body?, currency? } — só enquanto o cliente não aceitou. */
 export async function PUT(req: Request, ctx: Ctx) {
   const auth = await requireUser();
   if (auth.error) return auth.error;
   await garantirTabelasContratos();
   const { id } = await ctx.params;
-  let body: { title?: unknown; variables?: unknown; body?: unknown } = {};
+  let body: { title?: unknown; variables?: unknown; body?: unknown; currency?: unknown } = {};
   try {
     body = await req.json();
   } catch {
@@ -46,6 +46,11 @@ export async function PUT(req: Request, ctx: Ctx) {
     const t = body.title.trim().slice(0, 200);
     if (!t) return NextResponse.json({ ok: false, error: "Dê um título ao contrato." }, { status: 400 });
     set.title = t;
+  }
+  if (body.currency !== undefined) {
+    if (body.currency !== "BRL" && body.currency !== "EUR")
+      return NextResponse.json({ ok: false, error: "Moeda inválida (use BRL ou EUR)." }, { status: 400 });
+    set.currency = body.currency;
   }
   if (body.variables !== undefined) set.variables = { ...atual.variables, ...lerVariaveis(body.variables) };
   if (typeof body.body === "string") {

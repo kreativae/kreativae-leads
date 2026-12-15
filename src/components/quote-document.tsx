@@ -9,6 +9,7 @@ import {
   type DiscountType,
 } from "@/lib/quotes";
 import { formatarDocumento } from "@/lib/clients";
+import { emissorPreenchido, formatarIban, nomePais, type Emissor } from "@/lib/emissor";
 
 /**
  * O orçamento como o cliente vê — mesma folha na página pública, na
@@ -44,11 +45,28 @@ export interface QuoteDocData {
     document: string | null;
     docType: string | null;
     email: string | null;
+    billingEmail?: string | null;
+    address?: string | null;
+    neighborhood?: string | null;
+    postcode?: string | null;
     city: string | null;
     state: string | null;
     country: string;
   };
   contactName: string | null;
+  /** Quem emite (Ajustes → Dados de faturação). Sem isto, o bloco "De" não aparece. */
+  emissor?: Emissor | null;
+}
+
+/** Nº fiscal do cliente como sai na fatura: em Portugal, "NIF / VAT PT516977458". */
+function documentoCliente(c: QuoteDocData["client"]): { rotulo: string; valor: string } | null {
+  if (!c.document) return null;
+  const dt = (c.docType ?? "").toLowerCase();
+  if (dt === "nif" || (c.country === "PT" && dt !== "other")) {
+    const dig = c.document.replace(/\D/g, "");
+    return { rotulo: "NIF / VAT", valor: dig.length === 9 ? `PT${dig}` : c.document };
+  }
+  return { rotulo: dt ? dt.toUpperCase() : "Doc.", valor: formatarDocumento(c.document, c.docType) };
 }
 
 function dataBr(d: string | Date | null, country: string): string | null {
@@ -84,6 +102,19 @@ export function QuoteDocument({ q }: { q: QuoteDocData }) {
   );
   const variosGrupos = grupos.length > 1;
   const local = [q.client.city, q.client.state].filter(Boolean).join(" - ");
+  const doc = documentoCliente(q.client);
+  const emissor = q.emissor && emissorPreenchido(q.emissor) ? q.emissor : null;
+  // Dados para pagamento seguem a moeda: IBAN/BIC em euro, Pix em real.
+  const euro = q.currency === "EUR";
+  const banco =
+    emissor && euro && emissor.iban.trim()
+      ? [
+          ["IBAN", formatarIban(emissor.iban)],
+          ...(emissor.bic.trim() ? [["BIC / SWIFT", emissor.bic.trim().toUpperCase()]] : []),
+        ]
+      : emissor && !euro && emissor.pix.trim()
+        ? [["Pix", emissor.pix.trim()]]
+        : [];
 
   return (
     <article className="doc-folha mx-auto w-full max-w-[820px] rounded-2xl border border-black/[0.06] bg-white px-6 py-8 text-[#1a1c22] shadow-[0_20px_60px_-30px_rgba(0,0,0,0.35)] sm:px-12 sm:py-12">
@@ -99,22 +130,44 @@ export function QuoteDocument({ q }: { q: QuoteDocData }) {
         </div>
       </header>
 
-      <section className="grid gap-6 py-7 sm:grid-cols-2">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6b707a]">Para</p>
-          <p className="mt-1.5 text-[15px] font-semibold">{q.client.name}</p>
-          {q.client.legalName && q.client.legalName !== q.client.name && (
-            <p className="text-[13px] text-[#4a4e57]">{q.client.legalName}</p>
-          )}
-          {q.client.document && (
-            <p className="text-[13px] text-[#4a4e57]">
-              {(q.client.docType ?? "").toUpperCase()} {formatarDocumento(q.client.document, q.client.docType)}
+      <section className="grid gap-x-10 gap-y-6 py-7 sm:grid-cols-2">
+        {/* De: quem emite (vem de Ajustes). */}
+        {emissor && (
+          <div className="text-[13px] leading-[1.55] text-[#4a4e57]">
+            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6b707a]">De</p>
+            <p className="text-[15px] font-semibold text-[#1a1c22]">{emissor.nome}</p>
+            {emissor.morada
+              .split("\n")
+              .filter((l) => l.trim())
+              .map((l, i) => (
+                <p key={i}>{l}</p>
+              ))}
+            {emissor.email && <p>{emissor.email}</p>}
+            {emissor.documento && <p>{emissor.documento}</p>}
+          </div>
+        )}
+        {/* Para / Faturar a: dados completos do cliente (obrigatórios numa proposta em Portugal). */}
+        <div className="text-[13px] leading-[1.55] text-[#4a4e57]">
+          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6b707a]">
+            {pt ? "Faturar a" : "Para"}
+          </p>
+          <p className="text-[15px] font-semibold text-[#1a1c22]">{q.client.legalName || q.client.name}</p>
+          {q.client.legalName && q.client.legalName !== q.client.name && <p>{q.client.name}</p>}
+          {q.contactName && <p>A/C {q.contactName}</p>}
+          {q.client.address && <p>{q.client.address}</p>}
+          {!pt && q.client.neighborhood && <p>{q.client.neighborhood}</p>}
+          {pt
+            ? (q.client.postcode || q.client.city) && <p>{[q.client.postcode, q.client.city].filter(Boolean).join(" ")}</p>
+            : local && <p>{[local, q.client.postcode].filter(Boolean).join(" · ")}</p>}
+          {(pt || q.client.country !== "BR") && <p>{nomePais(q.client.country)}</p>}
+          {(q.client.billingEmail || q.client.email) && <p>{q.client.billingEmail || q.client.email}</p>}
+          {doc && (
+            <p className="mt-1 text-[#1a1c22]">
+              <span className="text-[#6b707a]">{doc.rotulo}</span> {doc.valor}
             </p>
           )}
-          {q.contactName && <p className="text-[13px] text-[#4a4e57]">A/C {q.contactName}</p>}
-          {local && <p className="text-[13px] text-[#4a4e57]">{local}</p>}
         </div>
-        <div className="sm:text-right">
+        <div className={emissor ? "sm:col-span-2" : "sm:text-right"}>
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6b707a]">Validade</p>
           <p className="mt-1.5 text-[14px]">
             {q.validUntil ? `Até ${dataBr(q.validUntil, q.client.country)}` : "Sem prazo definido"}
@@ -221,14 +274,24 @@ export function QuoteDocument({ q }: { q: QuoteDocData }) {
         </dl>
       </section>
 
-      {(q.paymentTerms || q.deliveryTerms || q.notes) && (
+      {(q.paymentTerms || q.deliveryTerms || q.notes || banco.length > 0) && (
         <section className="mt-10 grid gap-6 border-t border-black/[0.08] pt-7 sm:grid-cols-2">
-          {q.paymentTerms && (
+          {(q.paymentTerms || banco.length > 0) && (
             <div className="doc-evitar-quebra">
               <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6b707a]">
                 Pagamento
               </p>
-              <Paragrafos texto={q.paymentTerms} />
+              {q.paymentTerms && <Paragrafos texto={q.paymentTerms} />}
+              {banco.length > 0 && (
+                <dl className="mt-2.5 grid gap-2 rounded-lg bg-[#f4f4ef] px-3.5 py-3 text-[#1a1c22]">
+                  {[...banco, ...(emissor && euro ? [["Titular", emissor.nome]] : [])].map(([k, v]) => (
+                    <div key={k}>
+                      <dt className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#6b707a]">{k}</dt>
+                      <dd className="break-words font-mono text-[13px]">{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
             </div>
           )}
           {q.deliveryTerms && (
