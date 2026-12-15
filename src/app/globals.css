@@ -493,6 +493,12 @@ body:has(.doc-publico).noise::after {
   size: A4;
   margin: 14mm 12mm;
 }
+/* Kreativ.ae - Digital Agency — Orçamento e fatura: página sem margem, então o
+   navegador não tem onde pôr data, título e link; a folha leva a própria margem. */
+@page folha {
+  size: A4;
+  margin: 0;
+}
 @media print {
   :root:has(.doc-publico),
   body:has(.doc-publico) {
@@ -513,6 +519,25 @@ body:has(.doc-publico).noise::after {
   }
   .doc-evitar-quebra-depois {
     break-after: avoid;
+  }
+  /* Orçamento e fatura: uma página só (zoom calculado em AjusteImpressao),
+     em preto e branco. */
+  .doc-publico {
+    padding: 0 !important;
+  }
+  .doc-folha:not(.doc-contrato) {
+    page: folha;
+    padding: 14mm 15mm !important;
+    zoom: var(--doc-zoom, 1);
+    filter: grayscale(1);
+    break-inside: avoid;
+  }
+  .doc-folha:not(.doc-contrato) * {
+    break-inside: avoid;
+  }
+  html:has(.doc-folha:not(.doc-contrato)) {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
   /* Contrato: corpo em 11pt como no documento original. */
   .doc-contrato {

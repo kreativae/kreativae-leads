@@ -10,6 +10,7 @@ import { carregarOrcamento } from "@/lib/quotes-db";
 import { numeroOrcamento, vencido } from "@/lib/quotes";
 import { QuoteDocument, type QuoteDocData } from "@/components/quote-document";
 import { QuoteActions } from "./quote-actions";
+import { AjusteImpressao } from "@/components/ajuste-impressao";
 import { getSetting } from "@/lib/settings-db";
 import { lerEmissor } from "@/lib/emissor";
 
@@ -66,7 +67,9 @@ export default async function OrcamentoPublico({ params }: Props) {
         expirado={vencido(q.validUntil)}
         nomeSugerido={contact?.name ?? ""}
         pt={c!.country === "PT"}
+        nomeArquivo={`${c!.country === "PT" ? "Proposta" : "Orçamento"} ${numeroOrcamento(q.number, q.code)} - ${q.title}`.slice(0, 120)}
       />
+      <AjusteImpressao />
       <QuoteDocument q={data} />
       <p className="no-print mx-auto mt-6 max-w-[820px] text-center text-[12px] text-[#6b707a]">
         Dúvidas? Responda a mensagem em que recebeu este link.

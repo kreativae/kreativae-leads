@@ -7,6 +7,8 @@ import Link from "next/link";
 import { ArrowLeft, Ban, Check, Download, Loader2, Undo2 } from "lucide-react";
 import { QuoteDocument, type QuoteDocData } from "@/components/quote-document";
 import { useConfirm, useToast } from "@/components/ui/overlay";
+import { AjusteImpressao } from "@/components/ajuste-impressao";
+import { baixarPdfDaFolha } from "@/lib/pdf-documento";
 
 interface Fatura {
   id: string;
@@ -39,20 +41,30 @@ export default function FaturaPage({ params }: { params: Promise<{ id: string }>
       .catch(() => setErro("Não foi possível carregar a fatura."));
   }, [id]);
 
+  const [gerando, setGerando] = useState<string | null>(null);
+
   /**
-   * Cada via sai num PDF próprio: troca a via, dá nome ao arquivo (o título da
-   * página vira o nome sugerido em "Salvar como PDF") e abre a impressão.
-   * window.print() espera o diálogo fechar, então "os dois" abre um após o outro.
+   * Cada via vira um PDF próprio, baixado direto (sem janela de impressão):
+   * troca o selo Original/Cópia, gera o arquivo e passa para a próxima.
    */
-  function baixar(vias: Via[]) {
-    if (!f) return;
-    const tituloOriginal = document.title;
-    for (const v of vias) {
-      flushSync(() => setVia(v));
-      document.title = `Fatura ${f.code} - ${NOME_VIA[v]}`;
-      window.print();
+  async function baixar(vias: Via[]) {
+    if (!f || gerando) return;
+    const folha = () => document.querySelector<HTMLElement>(".doc-folha");
+    try {
+      for (const v of vias) {
+        setGerando(NOME_VIA[v]);
+        flushSync(() => setVia(v));
+        const el = folha();
+        if (!el) throw new Error("Documento não encontrado.");
+        await baixarPdfDaFolha(el, `Fatura ${f.code} - ${NOME_VIA[v]}`);
+        // Pequena pausa entre os dois arquivos: alguns navegadores barram downloads seguidos.
+        if (vias.length > 1) await new Promise((r) => setTimeout(r, 600));
+      }
+    } catch (err) {
+      avisar({ tone: "erro", message: err instanceof Error ? err.message : "Não foi possível gerar o PDF." });
+    } finally {
+      setGerando(null);
     }
-    document.title = tituloOriginal;
   }
 
   async function mudar(status: "paid" | "issued" | "cancelled") {
@@ -118,22 +130,20 @@ export default function FaturaPage({ params }: { params: Promise<{ id: string }>
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => baixar(["original"])} className={`${btn} border border-[#ffffff38] hover:bg-[#ffffff14] text-white`}>
+            <button type="button" disabled={!!gerando} onClick={() => baixar(["original"])} className={`${btn} border border-[#ffffff38] hover:bg-[#ffffff14] text-white`}>
               Original
             </button>
-            <button type="button" onClick={() => baixar(["copia"])} className={`${btn} border border-[#ffffff38] hover:bg-[#ffffff14] text-white`}>
+            <button type="button" disabled={!!gerando} onClick={() => baixar(["copia"])} className={`${btn} border border-[#ffffff38] hover:bg-[#ffffff14] text-white`}>
               Cópia
             </button>
-            <button type="button" onClick={() => baixar(["original", "copia"])} className={`${btn} bg-[#d1f64b] text-[#101206]`}>
-              <Download className="h-4 w-4" />
-              Baixar os dois
+            <button type="button" disabled={!!gerando} onClick={() => baixar(["original", "copia"])} className={`${btn} bg-[#d1f64b] text-[#101206]`}>
+              {gerando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+              {gerando ? `Gerando ${gerando}…` : "Baixar os dois"}
             </button>
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[12.5px] text-[#4a4e57]">
-          <p>
-            Cada via sai num PDF próprio: na janela de impressão, escolha <strong>Salvar como PDF</strong>.
-          </p>
+          <p>Cada via baixa como um PDF próprio: A4, uma página, preto e branco.</p>
           <div className="flex flex-wrap gap-2">
             {f.quoteId && (
               <Link href={`/orcamentos/${f.quoteId}`} className="rounded-full border border-black/10 px-3 py-1.5 font-semibold hover:bg-white">
@@ -158,6 +168,7 @@ export default function FaturaPage({ params }: { params: Promise<{ id: string }>
           </div>
         </div>
       </div>
+      <AjusteImpressao />
       <QuoteDocument
         q={f.snapshot}
         fatura={{ codigo: f.code, via, emitidaEm: f.issuedOn, vencimento: f.dueOn, estado: f.status }}

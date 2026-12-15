@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Download, Loader2, X } from "lucide-react";
+import { baixarPdfDaFolha } from "@/lib/pdf-documento";
 
 /** Barra do cliente: baixar PDF e aprovar/recusar (com nome). */
 export function QuoteActions({
@@ -11,17 +12,21 @@ export function QuoteActions({
   expirado,
   nomeSugerido,
   pt,
+  nomeArquivo,
 }: {
   token: string;
   status: string;
   expirado: boolean;
   nomeSugerido: string;
   pt: boolean;
+  /** Nome do PDF baixado, ex.: "Proposta #0472 - Website". */
+  nomeArquivo: string;
 }) {
   const router = useRouter();
   const [modo, setModo] = useState<"approve" | "reject" | null>(null);
   const [nome, setNome] = useState(nomeSugerido);
   const [nota, setNota] = useState("");
+  const [gerandoPdf, setGerandoPdf] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const aberto = status === "sent";
@@ -68,11 +73,23 @@ export function QuoteActions({
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => window.print()}
+            disabled={gerandoPdf}
+            onClick={async () => {
+              const el = document.querySelector<HTMLElement>(".doc-folha");
+              if (!el) return;
+              setGerandoPdf(true);
+              try {
+                await baixarPdfDaFolha(el, nomeArquivo);
+              } catch {
+                window.print(); // sem o gerador, cai na impressão do navegador
+              } finally {
+                setGerandoPdf(false);
+              }
+            }}
             className={`${btn} border border-[#ffffff38] hover:bg-[#ffffff14] text-white`}
           >
-            <Download className="h-4 w-4" />
-            Baixar PDF
+            {gerandoPdf ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+            {gerandoPdf ? "Gerando…" : "Baixar PDF"}
           </button>
           {aberto && !expirado && (
             <>
