@@ -16,6 +16,7 @@ import {
   ExternalLink,
   FileSignature,
   ReceiptText,
+  Download,
   Loader2,
   Mail,
   MessageCircle,
@@ -40,6 +41,9 @@ import { STATUS_UI } from "@/lib/quotes-ui";
 import { QuoteDocument, type QuoteDocData } from "@/components/quote-document";
 import { formatarIban, type Emissor } from "@/lib/emissor";
 import { formatPhone } from "@/lib/phone";
+import { flushSync } from "react-dom";
+import { baixarPdfDaFolha } from "@/lib/pdf-documento";
+import { useCorPdf } from "@/components/cor-pdf";
 
 /** Kreativ.ae - Digital Agency — Contato principal do cliente (ou a própria pessoa) e telefone. */
 async function contatoDoCliente(clientId: string): Promise<{ nome: string; telefone: string } | null> {
@@ -180,6 +184,9 @@ function Editor({ id }: { id: string }) {
   const [salvando, setSalvando] = useState(false);
   const [aviso, setAviso] = useState<{ tipo: "ok" | "erro"; texto: string } | null>(null);
   const [previa, setPrevia] = useState(false);
+  // Kreativ.ae - Digital Agency — PDF direto do editor, mesmo em rascunho.
+  const [gerandoPdf, setGerandoPdf] = useState(false);
+  const [pdfPb, setPdfPb] = useCorPdf();
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [emailPara, setEmailPara] = useState<string | null>(null);
   // Kreativ.ae - Digital Agency — Produtos prontos (aprende com cada orçamento salvo).
@@ -558,6 +565,49 @@ function Editor({ id }: { id: string }) {
           </span>
         </div>
         <div className="flex flex-wrap gap-2">
+          <div className="inline-flex items-center rounded-full border border-white/[0.09] p-0.5" role="group" aria-label="Cor do PDF">
+            {([false, true] as const).map((pb) => (
+              <button
+                key={String(pb)}
+                type="button"
+                aria-pressed={pdfPb === pb}
+                onClick={() => setPdfPb(pb)}
+                className={`rounded-full px-3 py-2 text-[12px] font-semibold ${pdfPb === pb ? "bg-white/[0.08] text-white" : "text-zinc-500 hover:text-zinc-300"}`}
+              >
+                {pb ? "P&B" : "Azul"}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            disabled={gerandoPdf}
+            onClick={async () => {
+              setGerandoPdf(true);
+              try {
+                // A folha só existe na pré-visualização: abre, gera e volta como estava.
+                const estava = previa;
+                if (!estava) flushSync(() => setPrevia(true));
+                const el = document.querySelector<HTMLElement>(".doc-folha");
+                if (!el) throw new Error("Documento não encontrado.");
+                const pt = cliente?.country === "PT";
+                const numero = meta ? numeroOrcamento(meta.number, meta.code) : "rascunho";
+                await baixarPdfDaFolha(
+                  el,
+                  `${pt ? "Proposta" : "Orçamento"} ${numero} - ${f.title || "Sem título"}`.slice(0, 120),
+                  { pb: pdfPb },
+                );
+                if (!estava) setPrevia(false);
+              } catch (err) {
+                setAviso({ tipo: "erro", texto: err instanceof Error ? err.message : "Não foi possível gerar o PDF." });
+              } finally {
+                setGerandoPdf(false);
+              }
+            }}
+            className="inline-flex items-center gap-2 rounded-full border border-white/[0.09] px-4 py-2.5 text-[12.5px] font-semibold text-zinc-300 hover:text-white disabled:opacity-60"
+          >
+            {gerandoPdf ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+            {gerandoPdf ? "Gerando…" : "Baixar PDF"}
+          </button>
           <button
             type="button"
             onClick={() => setPrevia((v) => !v)}

@@ -481,28 +481,63 @@ html.light .leaflet-control-attribution {
    folha (a faixa azul sangra à esquerda, a caixa do total à direita), cor de
    destaque e a grade Detalhes / Valor unitário / Qtd / Total. */
 .doc-folha {
-  --doc-px: 24px;
+  --doc-px: 22px;
   --doc-acento: #2eabe2;
+  /* Tamanhos no celular (um pouco maiores para ler na tela) */
+  --f-tit: 12px;
+  --f-txt: 11px;
+  --f-num: 17px;
+  --f-total: 26px;
+  --f-leg: 8.5px;
 }
+/* Detalhes | Valor unitário | Qtd | Total */
 .doc-grade {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: 16px;
 }
+.doc-col-valor,
+.doc-col-total {
+  justify-self: end;
+  text-align: right;
+  white-space: nowrap;
+}
+.doc-col-qtd {
+  text-align: center;
+  white-space: nowrap;
+}
+/* Medidas do PDF modelo em A4 (794px): margem de 89px, valor termina em
+   530px, Qtd centrada em 600px e total termina em 705px. */
 @media (min-width: 640px) {
   .doc-folha {
-    --doc-px: 86px;
+    --doc-px: 89px;
+    --f-tit: 10.67px;
+    --f-txt: 9.33px;
+    --f-num: 15.75px;
+    --f-total: 28px;
+    --f-leg: 8px;
   }
   .doc-grade {
-    grid-template-columns: minmax(0, 1fr) 120px 60px 112px;
+    grid-template-columns: minmax(0, 1fr) 110px 100px 75px;
+  }
+  .doc-grade .doc-col-qtd {
+    padding-left: 40px;
   }
 }
-/* PDF gerado no celular: sai com o layout de computador. */
+/* PDF gerado no celular: sai com as medidas de computador. */
 .doc-folha.doc-pc {
-  --doc-px: 86px;
+  --doc-px: 89px;
+  --f-tit: 10.67px;
+  --f-txt: 9.33px;
+  --f-num: 15.75px;
+  --f-total: 28px;
+  --f-leg: 8px;
+  min-height: 1123px;
 }
 .doc-pc .doc-grade {
-  grid-template-columns: minmax(0, 1fr) 120px 60px 112px;
+  grid-template-columns: minmax(0, 1fr) 110px 100px 75px;
+}
+.doc-pc .doc-grade .doc-col-qtd {
+  padding-left: 40px;
 }
 /* Documento é sempre claro, mesmo com o app no tema escuro (senão a margem
    da folha no PDF sai preta). */

@@ -9,7 +9,13 @@ import {
   type DiscountType,
 } from "@/lib/quotes";
 import { formatarDocumento } from "@/lib/clients";
-import { ASSINATURA_PADRAO, emissorPreenchido, formatarIban, nomePais, type Emissor } from "@/lib/emissor";
+import {
+  ASSINATURA_PADRAO,
+  emissorPreenchido,
+  formatarIban,
+  nomePais,
+  type Emissor,
+} from "@/lib/emissor";
 
 /**
  * Kreativ.ae - Digital Agency — Layout no modelo que a empresa já usa: logo e
@@ -72,20 +78,35 @@ export interface QuoteDocData {
 }
 
 /** Nº fiscal do cliente como sai na fatura: em Portugal, "NIF / VAT PT516977458". */
-function documentoCliente(c: QuoteDocData["client"]): { rotulo: string; valor: string } | null {
+function documentoCliente(
+  c: QuoteDocData["client"],
+): { rotulo: string; valor: string } | null {
   if (!c.document) return null;
   const dt = (c.docType ?? "").toLowerCase();
-  if (dt === "vat") return { rotulo: "VAT", valor: c.document.toUpperCase().replace(/\s+/g, "") };
+  if (dt === "vat")
+    return {
+      rotulo: "VAT",
+      valor: c.document.toUpperCase().replace(/\s+/g, ""),
+    };
   if (dt === "nif" || (c.country === "PT" && dt !== "other")) {
     const dig = c.document.replace(/\D/g, "");
-    return { rotulo: "NIF / VAT", valor: dig.length === 9 ? `PT${dig}` : c.document };
+    return {
+      rotulo: "NIF / VAT",
+      valor: dig.length === 9 ? `PT${dig}` : c.document,
+    };
   }
-  return { rotulo: dt ? dt.toUpperCase() : "Doc.", valor: formatarDocumento(c.document, c.docType) };
+  return {
+    rotulo: dt ? dt.toUpperCase() : "Doc.",
+    valor: formatarDocumento(c.document, c.docType),
+  };
 }
 
 function dataBr(d: string | Date | null, country: string): string | null {
   if (!d) return null;
-  const dt = typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(`${d}T12:00:00`) : new Date(d);
+  const dt =
+    typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d)
+      ? new Date(`${d}T12:00:00`)
+      : new Date(d);
   return dt.toLocaleDateString(country === "PT" ? "pt-PT" : "pt-BR", {
     day: "2-digit",
     month: "long",
@@ -94,7 +115,9 @@ function dataBr(d: string | Date | null, country: string): string | null {
 }
 
 function qtd(n: number): string {
-  return Number.isInteger(n) ? String(n) : n.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+  return Number.isInteger(n)
+    ? String(n)
+    : n.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 }
 
 /** Telefone como sai no documento: o que foi digitado, ou o WhatsApp (só dígitos) com "+". */
@@ -112,9 +135,13 @@ function telefone(...v: (string | null | undefined)[]): string | null {
  * primeiro ":" sai em negrito ("Prazo de produção: em até 60 dias").
  * Links (https://…) e linhas sem ":" saem inteiras em texto normal.
  */
-export function separarRotulo(linha: string): { rotulo: string | null; texto: string } {
+export function separarRotulo(linha: string): {
+  rotulo: string | null;
+  texto: string;
+} {
   const i = linha.indexOf(":");
-  if (i <= 0 || i > 60 || linha.slice(i + 1).startsWith("//")) return { rotulo: null, texto: linha };
+  if (i <= 0 || i > 60 || linha.slice(i + 1).startsWith("//"))
+    return { rotulo: null, texto: linha };
   return { rotulo: linha.slice(0, i + 1), texto: linha.slice(i + 1).trim() };
 }
 
@@ -128,7 +155,8 @@ function Condicoes({ texto }: { texto: string }) {
           const { rotulo, texto: resto } = separarRotulo(l.trim());
           return (
             <p key={k} className="break-words">
-              {rotulo && <strong className="text-[#1a1c22]">{rotulo}</strong>} {resto}
+              {rotulo && <strong className="text-[#1a1c22]">{rotulo}</strong>}{" "}
+              {resto}
             </p>
           );
         })}
@@ -136,7 +164,10 @@ function Condicoes({ texto }: { texto: string }) {
   );
 }
 
-const ROTULO = "text-[11px] font-bold uppercase tracking-[0.02em] text-[#3a3d44]";
+/* Kreativ.ae - Digital Agency — Medidas tiradas do PDF modelo (A4 = 794px):
+   8pt nos títulos, 7pt nos textos, 21pt no total, 6pt na legenda. As variáveis
+   --f-* (globals.css) aumentam um pouco no celular. */
+const ROTULO = "font-semibold uppercase text-[#3c3c3b]";
 
 /** Modo fatura: mesmo documento, com número da fatura, via (Original/Cópia) e vencimento. */
 export interface FaturaDoc {
@@ -147,7 +178,13 @@ export interface FaturaDoc {
   estado: string; // issued | paid | cancelled
 }
 
-export function QuoteDocument({ q, fatura }: { q: QuoteDocData; fatura?: FaturaDoc }) {
+export function QuoteDocument({
+  q,
+  fatura,
+}: {
+  q: QuoteDocData;
+  fatura?: FaturaDoc;
+}) {
   const pt = q.client.country === "PT";
   const nomeDoc = fatura ? "Fatura" : pt ? "Proposta" : "Orçamento";
   const assinatura = q.emissor?.assinatura?.trim() || ASSINATURA_PADRAO;
@@ -160,14 +197,23 @@ export function QuoteDocument({ q, fatura }: { q: QuoteDocData; fatura?: FaturaD
   const sufixo = (b: string) => BILLINGS.find((x) => x.key === b)?.sufixo ?? "";
   const doc = documentoCliente(q.client);
   const emissor = q.emissor && emissorPreenchido(q.emissor) ? q.emissor : null;
-  const ivaPct = t.vatRate ? (t.vatRate / 100).toLocaleString("pt-PT", { maximumFractionDigits: 2 }) : "";
+  const ivaPct = t.vatRate
+    ? (t.vatRate / 100).toLocaleString("pt-PT", { maximumFractionDigits: 2 })
+    : "";
   // Dados para pagamento seguem a moeda: IBAN/BIC em euro, Pix em real.
   const euro = q.currency === "EUR";
   const banco: [string, string][] =
     emissor && euro && emissor.iban.trim()
       ? [
           ["IBAN", formatarIban(emissor.iban)],
-          ...(emissor.bic.trim() ? [["BIC / SWIFT", emissor.bic.trim().toUpperCase()] as [string, string]] : []),
+          ...(emissor.bic.trim()
+            ? [
+                ["BIC / SWIFT", emissor.bic.trim().toUpperCase()] as [
+                  string,
+                  string,
+                ],
+              ]
+            : []),
           ["Titular", emissor.nome],
         ]
       : emissor && !euro && emissor.pix.trim()
@@ -175,14 +221,22 @@ export function QuoteDocument({ q, fatura }: { q: QuoteDocData; fatura?: FaturaD
         : [];
 
   // Caixa do total: o valor único em destaque; recorrências logo abaixo.
-  const temUnico = t.subtotalOneTimeCents > 0 || q.items.every((i) => i.billing === "one_time");
+  const temUnico =
+    t.subtotalOneTimeCents > 0 ||
+    q.items.every((i) => i.billing === "one_time");
   const recorrentes = [
     ...(t.totalMonthlyCents > 0 ? [`${moeda(t.totalMonthlyCents)}/mês`] : []),
     ...(t.totalYearlyCents > 0 ? [`${moeda(t.totalYearlyCents)}/ano`] : []),
   ];
-  const principal = temUnico ? moeda(t.totalOneTimeCents) : (recorrentes.shift() ?? moeda(0));
+  const principal = temUnico
+    ? moeda(t.totalOneTimeCents)
+    : (recorrentes.shift() ?? moeda(0));
   const legenda = [
-    temUnico ? "Pagamento único" : t.totalMonthlyCents > 0 ? "Mensalidade" : "Anuidade",
+    temUnico
+      ? "Pagamento único"
+      : t.totalMonthlyCents > 0
+        ? "Mensalidade"
+        : "Anuidade",
     ...(temUnico && recorrentes.length === 0 ? ["Sem mensalidade"] : []),
     ...(t.vatRate ? [`IVA ${ivaPct}% incluído`] : []),
   ];
@@ -193,93 +247,120 @@ export function QuoteDocument({ q, fatura }: { q: QuoteDocData; fatura?: FaturaD
   const linhasCliente = !fatura
     ? [
         q.contactName ||
-          (q.client.legalName && q.client.legalName.trim() !== q.client.name.trim() ? q.client.name : null),
+          (q.client.legalName &&
+          q.client.legalName.trim() !== q.client.name.trim()
+            ? q.client.name
+            : null),
         contato,
       ].filter((l): l is string => !!l && !!l.trim())
     : [
-    q.contactName,
-    q.client.legalName && q.client.legalName !== q.client.name ? q.client.name : null,
-    q.client.address,
-    !pt ? q.client.neighborhood : null,
-    pt
-      ? [q.client.postcode, q.client.city].filter(Boolean).join(" ")
-      : [[q.client.city, q.client.state].filter(Boolean).join(" - "), q.client.postcode].filter(Boolean).join(" · "),
-    pt || q.client.country !== "BR" ? nomePais(q.client.country) : null,
-    q.client.billingEmail || q.client.email,
-    contato,
-  ].filter((l): l is string => !!l && !!l.trim());
+        q.contactName,
+        q.client.legalName && q.client.legalName !== q.client.name
+          ? q.client.name
+          : null,
+        q.client.address,
+        !pt ? q.client.neighborhood : null,
+        pt
+          ? [q.client.postcode, q.client.city].filter(Boolean).join(" ")
+          : [
+              [q.client.city, q.client.state].filter(Boolean).join(" - "),
+              q.client.postcode,
+            ]
+              .filter(Boolean)
+              .join(" · "),
+        pt || q.client.country !== "BR" ? nomePais(q.client.country) : null,
+        q.client.billingEmail || q.client.email,
+        contato,
+      ].filter((l): l is string => !!l && !!l.trim());
 
-  const responsavel = emissor?.responsavel?.trim() || emissor?.nome?.trim() || "";
+  const responsavel =
+    emissor?.responsavel?.trim() || emissor?.nome?.trim() || "";
   const tel = emissor?.telefone?.trim() || "";
   const mail = emissor?.email?.trim() || "";
 
   return (
-    <article className="doc-folha mx-auto w-full max-w-[820px] overflow-hidden rounded-2xl border border-black/[0.06] bg-white text-[#2b2d33] shadow-[0_20px_60px_-30px_rgba(0,0,0,0.35)]">
-      {/* Topo: logo e número */}
-      <header className="flex flex-wrap items-start justify-between gap-6 px-[var(--doc-px)] pb-12 pt-12 sm:pb-[88px] sm:pt-[96px]">
-        <div className="text-[#101206]">
-          <LogoKreativ className="h-auto w-[230px] max-w-full sm:w-[256px]" tagline={assinatura} />
+    <article className="doc-folha mx-auto flex w-full max-w-[794px] flex-col overflow-hidden rounded-2xl border border-black/[0.06] bg-white font-[family-name:var(--font-encode)] text-[#3c3c3b] shadow-[0_20px_60px_-30px_rgba(0,0,0,0.35)] sm:min-h-[1123px]">
+      {/* Topo: logo (247px, a 110px do topo) e número */}
+      <header className="flex flex-wrap items-start justify-between gap-6 px-[var(--doc-px)] pb-10 pt-10 sm:h-[260px] sm:flex-nowrap sm:pb-0 sm:pt-[110px]">
+        <div className="text-[#101206] sm:-ml-[3px]">
+          <LogoKreativ
+            className="h-auto w-[210px] max-w-full sm:w-[247px]"
+            tagline={assinatura}
+          />
         </div>
-        <div className="pt-2 sm:text-right">
+        <div className="sm:pt-[13px] sm:text-right">
           {fatura && (
-            <p className="mb-2 inline-block rounded-md border-[1.5px] border-[#101206] px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-[0.22em] text-[#101206]">
+            <p className="mb-1.5 inline-block rounded-[4px] border border-[#3c3c3b] px-1.5 py-px text-[length:var(--f-leg)] font-semibold uppercase tracking-[0.2em] text-[#3c3c3b]">
               {fatura.via === "original" ? "Original" : "Cópia"}
             </p>
           )}
-          <p className="text-[11px] font-bold uppercase leading-none text-[#3a3d44]">{nomeDoc}</p>
-          <p className="mt-0.5 text-[19px] leading-tight tracking-[0.04em] text-[#7d828c]">
+          <p className="text-[length:var(--f-txt)] font-semibold uppercase leading-[1.25] text-[#3c3c3b]">
+            {nomeDoc}
+          </p>
+          <p className="text-[length:var(--f-num)] leading-[1.16] text-[#8b8b8b]">
             {fatura ? `#${fatura.codigo}` : numeroOrcamento(q.number, q.code)}
           </p>
           {fatura && (
-            <p className="mt-1 text-[11.5px] text-[#6b707a]">{dataBr(fatura.emitidaEm, q.client.country)}</p>
+            <p className="mt-0.5 text-[length:var(--f-txt)] text-[#8b8b8b]">
+              {dataBr(fatura.emitidaEm, q.client.country)}
+            </p>
           )}
         </div>
       </header>
 
       {fatura?.estado === "cancelled" && (
-        <p className="mx-[var(--doc-px)] mb-6 border border-[#d24b4b]/40 px-4 py-2 text-center text-[12px] font-bold uppercase tracking-[0.2em] text-[#8a2a2a]">
+        <p className="mx-[var(--doc-px)] mb-4 border border-[#3c3c3b] px-4 py-1.5 text-center text-[length:var(--f-txt)] font-semibold uppercase tracking-[0.2em]">
           Fatura anulada
         </p>
       )}
       {q.intro && (
-        <p className="mb-6 whitespace-pre-line px-[var(--doc-px)] text-[12.5px] leading-relaxed text-[#4a4e57]">
+        <p className="mb-5 whitespace-pre-line px-[var(--doc-px)] text-[length:var(--f-txt)] leading-[1.7]">
           {q.intro}
         </p>
       )}
 
-      {/* Faixa: sangra à esquerda e para antes da borda direita, como no modelo */}
-      <div className="doc-grade mr-[14px] bg-[var(--doc-acento)] py-[15px] pl-[var(--doc-px)] pr-[calc(var(--doc-px)-14px)] text-[12px] font-semibold uppercase text-white sm:mr-[46px] sm:pr-[calc(var(--doc-px)-46px)]">
+      {/* Faixa: 45px de altura, sangra à esquerda e para a 46px da borda direita */}
+      <div className="doc-grade mr-[14px] items-center bg-[var(--doc-acento)] py-3 pl-[var(--doc-px)] pr-[calc(var(--doc-px)-14px)] text-[length:var(--f-tit)] font-semibold uppercase leading-[1.25] text-white sm:mr-[46px] sm:h-[45px] sm:py-0 sm:pr-[calc(var(--doc-px)-46px)]">
         <span>Detalhes</span>
-        <span className="hidden text-right sm:block">Valor unitário</span>
-        <span className="hidden text-center sm:block">Qtd</span>
-        <span className="text-right">Total</span>
+        <span className="doc-col-valor hidden sm:block">Valor unitário</span>
+        <span className="doc-col-qtd hidden sm:block">Qtd</span>
+        <span className="doc-col-total">Total</span>
       </div>
 
-      <div className="space-y-[18px] px-[var(--doc-px)] pt-10">
+      {/* Itens: 41,6px depois da faixa, um a cada 43px */}
+      <div className="space-y-[14px] px-[var(--doc-px)] pt-8 sm:space-y-[12.75px] sm:pt-[41.6px]">
         {q.items.map((i, idx) => {
           const incluso = !!i.included;
           const total = totalItem({ ...i, billing: i.billing as Billing });
           return (
             <div key={idx} className="doc-grade doc-evitar-quebra items-start">
-              <div className="min-w-0">
-                <p className="text-[13px] font-semibold uppercase leading-snug text-[#1a1c22]">{i.description}</p>
+              <div className="min-w-0 pr-4">
+                <p className="text-[length:var(--f-tit)] font-semibold uppercase leading-[1.25] text-[#1d1d1b]">
+                  {i.description}
+                </p>
                 {i.details && (
-                  <p className="mt-1 whitespace-pre-line text-[11px] leading-relaxed text-[#3a3d44]">{i.details}</p>
+                  <p className="mt-[5.3px] whitespace-pre-line text-[length:var(--f-txt)] leading-[1.25]">
+                    {i.details}
+                  </p>
                 )}
               </div>
-              <p className="hidden pt-0.5 text-right text-[11px] font-bold uppercase tabular-nums text-[#1a1c22] sm:block">
+              <p className="doc-col-valor hidden pt-[1.4px] text-[length:var(--f-txt)] font-semibold uppercase leading-[1.25] tabular-nums text-[#1d1d1b] sm:block">
                 {incluso ? "Incluso" : moeda(i.unitPriceCents)}
               </p>
-              <p className="hidden pt-0.5 text-center text-[11px] font-bold tabular-nums text-[#1a1c22] sm:block">
+              <p className="doc-col-qtd hidden pt-[1.4px] text-[length:var(--f-txt)] font-semibold leading-[1.25] tabular-nums text-[#1d1d1b] sm:block">
                 {qtd(i.quantity)}
               </p>
-              <p className="pt-0.5 text-right text-[11px] font-bold uppercase tabular-nums text-[#1a1c22]">
+              <p className="doc-col-total pt-[1.4px] text-[length:var(--f-txt)] font-semibold uppercase leading-[1.25] tabular-nums text-[#1d1d1b]">
                 {incluso ? (
                   "Incluso"
                 ) : (
                   <>
                     {moeda(total)}
-                    {sufixo(i.billing) && <span className="font-normal normal-case">{sufixo(i.billing)}</span>}
+                    {sufixo(i.billing) && (
+                      <span className="font-normal normal-case">
+                        {sufixo(i.billing)}
+                      </span>
+                    )}
                   </>
                 )}
               </p>
@@ -290,7 +371,7 @@ export function QuoteDocument({ q, fatura }: { q: QuoteDocData; fatura?: FaturaD
 
       {/* Subtotal, desconto e IVA, quando houver */}
       {(t.discountCents > 0 || t.vatRate > 0) && (
-        <dl className="doc-evitar-quebra ml-auto mt-14 w-full max-w-[352px] space-y-1 px-[var(--doc-px)] text-[11.5px] text-[#3a3d44] sm:pl-8">
+        <dl className="doc-evitar-quebra ml-auto mt-12 w-full max-w-[351px] space-y-0.5 pl-8 pr-[var(--doc-px)] text-[length:var(--f-txt)] leading-[1.5] sm:mt-[44px]">
           <div className="flex justify-between gap-4">
             <dt>Subtotal</dt>
             <dd className="tabular-nums">{moeda(t.subtotalOneTimeCents)}</dd>
@@ -314,19 +395,26 @@ export function QuoteDocument({ q, fatura }: { q: QuoteDocData; fatura?: FaturaD
         </dl>
       )}
 
-      {/* Caixa do total: sangra até a borda direita */}
+      {/* Caixa do total: 351 × 94px, encostada na borda direita */}
       <div
-        className={`doc-evitar-quebra ml-auto w-full bg-[var(--doc-acento)] py-6 pl-8 pr-[var(--doc-px)] text-right text-white sm:w-[352px] sm:py-[28px] ${
-          t.discountCents > 0 || t.vatRate > 0 ? "mt-4" : "mt-16 sm:mt-[104px]"
+        className={`doc-evitar-quebra ml-auto w-full bg-[var(--doc-acento)] pb-[10px] pl-8 pr-[var(--doc-px)] pt-[22px] text-right text-white sm:min-h-[94px] sm:w-[351px] sm:pt-[25.6px] ${
+          t.discountCents > 0 || t.vatRate > 0
+            ? "mt-3 sm:mt-[12px]"
+            : "mt-14 sm:mt-[92.8px]"
         }`}
       >
-        <p className="text-[30px] font-semibold leading-none tabular-nums tracking-[-0.01em] sm:text-[33px]">{principal}</p>
+        <p className="text-[length:var(--f-total)] font-semibold leading-[1.25] tabular-nums">
+          {principal}
+        </p>
         {recorrentes.map((r) => (
-          <p key={r} className="mt-1.5 text-[15px] font-semibold tabular-nums">
+          <p
+            key={r}
+            className="text-[length:var(--f-tit)] font-semibold leading-[1.4] tabular-nums"
+          >
             + {r}
           </p>
         ))}
-        <p className="mt-2 text-[9.5px] font-bold uppercase leading-[1.15]">
+        <p className="mt-[5.2px] text-[length:var(--f-leg)] font-semibold uppercase leading-[1]">
           {legenda.map((l) => (
             <span key={l} className="block">
               {l}
@@ -335,11 +423,13 @@ export function QuoteDocument({ q, fatura }: { q: QuoteDocData; fatura?: FaturaD
         </p>
       </div>
 
-      {/* Destinatário (e, na fatura, quem emite) */}
-      <section className="grid gap-x-10 gap-y-6 px-[var(--doc-px)] pt-8 sm:grid-cols-2">
-        <div className="doc-evitar-quebra text-[11.5px] leading-[1.6] text-[#3a3d44]">
+      {/* Destinatário (e, na fatura, quem emite): 25px depois da caixa, linhas de 16px */}
+      <section className="grid gap-x-10 gap-y-5 pl-[calc(var(--doc-px)-7px)] pr-[var(--doc-px)] pt-6 text-[length:var(--f-txt)] leading-[16px] sm:grid-cols-2 sm:pt-[22px]">
+        <div className="doc-evitar-quebra">
           <p className={ROTULO}>Destinatário:</p>
-          <p className="text-[11.5px] font-bold uppercase text-[#1a1c22]">{q.client.legalName || q.client.name}</p>
+          <p className="font-semibold uppercase text-[#3c3c3b]">
+            {q.client.legalName || q.client.name}
+          </p>
           {linhasCliente.map((l, k) => (
             <p key={k}>{l}</p>
           ))}
@@ -350,9 +440,9 @@ export function QuoteDocument({ q, fatura }: { q: QuoteDocData; fatura?: FaturaD
           )}
         </div>
         {fatura && emissor && (
-          <div className="doc-evitar-quebra text-[11.5px] leading-[1.6] text-[#3a3d44]">
+          <div className="doc-evitar-quebra">
             <p className={ROTULO}>Emitente:</p>
-            <p className="font-bold uppercase text-[#1a1c22]">{emissor.nome}</p>
+            <p className="font-semibold uppercase">{emissor.nome}</p>
             {emissor.morada
               .split("\n")
               .filter((l) => l.trim())
@@ -364,70 +454,87 @@ export function QuoteDocument({ q, fatura }: { q: QuoteDocData; fatura?: FaturaD
         )}
       </section>
 
-      {/* Termos e condições */}
-      <section className="doc-evitar-quebra px-[var(--doc-px)] pt-8">
-        <p className={ROTULO}>{fatura ? "Pagamento:" : "Termos e condições:"}</p>
-        <div className="mt-1 grid gap-x-10 gap-y-4 text-[11px] leading-[1.75] text-[#3a3d44] sm:grid-cols-2">
-          <div>
+      {/* Termos e condições: 34px depois; esquerda em linhas de 16px, direita de 18,7px */}
+      <section className="doc-evitar-quebra pl-[calc(var(--doc-px)-7px)] pr-[var(--doc-px)] pt-7 text-[length:var(--f-txt)] sm:pt-[33.9px]">
+        <p className={`${ROTULO} leading-[16px]`}>
+          {fatura ? "Pagamento:" : "Termos e condições:"}
+        </p>
+        <div className="mt-[1.3px] grid gap-x-10 gap-y-3 sm:grid-cols-[250px_minmax(0,1fr)] sm:gap-x-0">
+          <div className="leading-[16px] sm:pl-[2.7px]">
             {!fatura && (
-              <p className="max-w-[250px]">
-                Todos os nossos serviços possuem termos e condições contratuais, e será enviado mediante aprovação
-                desse orçamento.
+              <p className="max-w-[200px]">
+                Todos os nossos serviços possuem termos e condições contratuais,
+                e será enviado mediante aprovação desse orçamento.
               </p>
             )}
             {fatura && banco.length > 0 && (
               <dl>
                 {banco.map(([k, v]) => (
                   <div key={k}>
-                    <dt className="inline font-bold text-[#1a1c22]">{k}: </dt>
+                    <dt className="inline font-semibold">{k}: </dt>
                     <dd className="inline break-words">{v}</dd>
                   </div>
                 ))}
               </dl>
             )}
           </div>
-          <div>
+          <div className="leading-[18.7px] [&_strong]:font-semibold [&_strong]:text-[#3c3c3b]">
             {q.paymentTerms && <Condicoes texto={q.paymentTerms} />}
-            {!fatura && q.deliveryTerms && <Condicoes texto={`Prazo de produção: ${q.deliveryTerms}`} />}
+            {!fatura && q.deliveryTerms && (
+              <Condicoes texto={`Prazo de produção: ${q.deliveryTerms}`} />
+            )}
             {fatura && (
               <p>
-                <strong className="text-[#1a1c22]">Vencimento:</strong>{" "}
-                {fatura.vencimento ? dataBr(fatura.vencimento, q.client.country) : "pronto pagamento"}
+                <strong>Vencimento:</strong>{" "}
+                {fatura.vencimento
+                  ? dataBr(fatura.vencimento, q.client.country)
+                  : "pronto pagamento"}
               </p>
             )}
           </div>
         </div>
         {q.notes && (
-          <p className="mt-4 whitespace-pre-line text-[11px] leading-[1.75] text-[#3a3d44]">
-            <strong className="text-[#1a1c22]">Observações:</strong> {q.notes}
+          <p className="mt-3 whitespace-pre-line leading-[16px]">
+            <strong className="font-semibold">Observações:</strong> {q.notes}
           </p>
         )}
       </section>
 
-      {(q.status === "approved" || q.status === "rejected") && q.decidedAt && !fatura && (
-        <p className="doc-evitar-quebra px-[var(--doc-px)] pt-6 text-[11px] text-[#3a3d44]">
-          <strong className="uppercase text-[#1a1c22]">{q.status === "approved" ? "Aprovado" : "Recusado"}</strong> por{" "}
-          {q.decisionName} em {dataBr(q.decidedAt, q.client.country)}.
-        </p>
-      )}
+      {(q.status === "approved" || q.status === "rejected") &&
+        q.decidedAt &&
+        !fatura && (
+          <p className="doc-evitar-quebra pl-[calc(var(--doc-px)-7px)] pr-[var(--doc-px)] pt-5 text-[length:var(--f-txt)]">
+            <strong className="font-semibold uppercase">
+              {q.status === "approved" ? "Aprovado" : "Recusado"}
+            </strong>{" "}
+            por {q.decisionName} em {dataBr(q.decidedAt, q.client.country)}.
+          </p>
+        )}
 
-      {/* Rodapé: responsável, telefone e e-mail */}
-      <footer className="flex flex-wrap gap-x-[72px] gap-y-1 px-[var(--doc-px)] pb-12 pt-10 text-[11px] uppercase text-[#3a3d44] sm:pb-[56px] sm:pt-[52px]">
-        {responsavel && (
-          <p>
-            <strong className="text-[#1a1c22]">Responsável:</strong> {responsavel}
-          </p>
-        )}
-        {tel && (
-          <p>
-            <strong className="text-[#1a1c22]">T:</strong> {tel}
-          </p>
-        )}
-        {mail && (
-          <p>
-            <strong className="text-[#1a1c22]">E:</strong> {mail}
-          </p>
-        )}
+      {/* Rodapé no pé da folha: Responsável · T · E */}
+      <footer className="mt-auto grid gap-y-1 pb-10 pl-[calc(var(--doc-px)-3px)] pr-[var(--doc-px)] pt-10 text-[length:var(--f-txt)] uppercase leading-[1.25] sm:grid-cols-[207.4px_138.3px_auto] sm:pb-[53px] sm:pt-[36px]">
+        <p>
+          {responsavel && (
+            <>
+              <strong className="font-semibold">Responsável:</strong>{" "}
+              {responsavel}
+            </>
+          )}
+        </p>
+        <p>
+          {tel && (
+            <>
+              <strong className="font-semibold">T:</strong> {tel}
+            </>
+          )}
+        </p>
+        <p>
+          {mail && (
+            <>
+              <strong className="font-semibold">E:</strong> {mail}
+            </>
+          )}
+        </p>
       </footer>
     </article>
   );

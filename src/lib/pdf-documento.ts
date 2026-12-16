@@ -16,8 +16,8 @@ function forcarLayoutDeComputador(raiz: HTMLElement) {
   raiz.querySelectorAll<HTMLElement>('[class~="sm:text-right"]').forEach((e) => {
     e.style.textAlign = "right";
   });
-  raiz.querySelectorAll<HTMLElement>('[class~="sm:w-[352px]"]').forEach((e) => {
-    e.style.width = "352px";
+  raiz.querySelectorAll<HTMLElement>('[class~="sm:w-[351px]"]').forEach((e) => {
+    e.style.width = "351px";
   });
 }
 

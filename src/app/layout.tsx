@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { Geist, Geist_Mono, Instrument_Serif } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { AppShell } from "@/components/shell";
 import { THEME_INIT_SCRIPT } from "@/components/theme";
@@ -18,6 +19,16 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
   variable: "--font-geist-mono",
   weight: ["400", "500"],
+  display: "swap",
+});
+
+/* Kreativ.ae - Digital Agency — Fonte da identidade visual: orçamento e fatura. */
+const encode = localFont({
+  src: [
+    { path: "../fonts/EncodeSans-Regular.ttf", weight: "400", style: "normal" },
+    { path: "../fonts/EncodeSans-SemiBold.ttf", weight: "600", style: "normal" },
+  ],
+  variable: "--font-encode",
   display: "swap",
 });
 
@@ -52,7 +63,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="pt-BR" suppressHydrationWarning>
       <body
-        className={`${geist.variable} ${geistMono.variable} ${serif.variable} font-sans bg-ink text-zinc-200 antialiased`}
+        className={`${geist.variable} ${geistMono.variable} ${serif.variable} ${encode.variable} font-sans bg-ink text-zinc-200 antialiased`}
       >
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <AppShell>{children}</AppShell>
