@@ -93,6 +93,7 @@ interface Meta {
   decisionNote: string | null;
   contactName: string | null;
   contactEmail: string | null;
+  contactPhone: string | null;
 }
 
 let seq = 0;
@@ -217,6 +218,7 @@ function Editor({ id }: { id: string }) {
       decisionNote: q.decisionNote,
       contactName: d.contact?.name ?? null,
       contactEmail: d.contact?.email ?? null,
+      contactPhone: d.contact?.phone || d.contact?.whatsapp || null,
     });
     setSujo(false);
   }, [id, novo]);
@@ -450,6 +452,7 @@ function Editor({ id }: { id: string }) {
       country: cliente?.country ?? "BR",
     },
     contactName: meta?.contactName ?? null,
+    contactPhone: meta?.contactPhone ?? null,
     emissor,
   };
 
