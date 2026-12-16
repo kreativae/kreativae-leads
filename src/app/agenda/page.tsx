@@ -170,12 +170,12 @@ function AgendaConteudo() {
       ) : modo === "semana" ? (
         <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_300px]">
         <div className="overflow-hidden rounded-2xl border border-white/[0.07] bg-panel">
-          <div className="grid grid-cols-[52px_repeat(7,minmax(0,1fr))] border-b border-white/[0.07]">
+          <div className="grid grid-cols-[52px_repeat(7,minmax(0,1fr))] border-b border-[var(--agenda-borda)]">
             <div />
             {dias.map((d, i) => {
               const hoje = mesmoDia(d, agora);
               return (
-                <div key={i} className="border-l border-white/[0.05] px-2 py-2.5 text-center">
+                <div key={i} className="border-l border-[var(--agenda-borda)] px-2 py-2.5 text-center">
                   <p className={`text-[10.5px] font-semibold uppercase tracking-[0.14em] ${hoje ? "text-volt" : "text-zinc-500"}`}>{DIAS[i]}</p>
                   <p className={`mx-auto mt-0.5 flex h-8 w-8 items-center justify-center rounded-full font-display text-[16px] font-bold ${hoje ? "bg-volt text-onvolt" : "text-zinc-200"}`}>
                     {d.getDate()}
@@ -202,9 +202,10 @@ function AgendaConteudo() {
                   <div
                     key={i}
                     onClick={(e) => e.target === e.currentTarget && novoEm(dia, e)}
-                    className={`relative cursor-cell border-l border-white/[0.05] ${hoje ? "bg-volt/[0.03]" : i > 4 ? "bg-white/[0.012]" : ""}`}
+                    className={`agenda-coluna relative cursor-cell border-l ${hoje ? "bg-volt/[0.03]" : i > 4 ? "bg-white/[0.012]" : ""}`}
                     style={{
-                      backgroundImage: `repeating-linear-gradient(to bottom, rgb(255 255 255 / 0.05) 0 1px, transparent 1px ${HORA_PX}px)`,
+                      // Kreativ.ae - Digital Agency — Linha de cada hora (e mais fraca na meia hora), na cor do tema.
+                      backgroundImage: `repeating-linear-gradient(to bottom, var(--agenda-hora) 0 1px, transparent 1px ${HORA_PX / 2}px, var(--agenda-meia) ${HORA_PX / 2}px calc(${HORA_PX / 2}px + 1px), transparent calc(${HORA_PX / 2}px + 1px) ${HORA_PX}px)`,
                     }}
                   >
                     {hoje && (

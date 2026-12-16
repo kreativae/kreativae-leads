@@ -44,6 +44,21 @@ html {
   scroll-behavior: smooth;
 }
 
+/* Kreativ.ae - Digital Agency — Linhas da grade da agenda, por tema. */
+:root {
+  --agenda-hora: rgb(255 255 255 / 0.07);
+  --agenda-meia: rgb(255 255 255 / 0.025);
+  --agenda-borda: rgb(255 255 255 / 0.07);
+}
+html.light {
+  --agenda-hora: rgb(15 16 12 / 0.11);
+  --agenda-meia: rgb(15 16 12 / 0.045);
+  --agenda-borda: rgb(15 16 12 / 0.1);
+}
+.agenda-coluna {
+  border-left-color: var(--agenda-borda);
+}
+
 /* ---------- Light mode ---------- */
 html.light {
   color-scheme: light;

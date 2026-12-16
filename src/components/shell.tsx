@@ -744,7 +744,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <div className="app-content-offset relative pb-20 lg:pb-0 lg:pl-[232px]">
           {/* Topo (computador): caminho, busca, relógios e Criar. */}
-          <div className="sticky top-0 z-30 hidden h-16 items-center gap-4 border-b border-white/[0.08] bg-ink/85 px-8 backdrop-blur-xl lg:flex">
+          <div className="sticky top-0 z-40 hidden h-16 items-center gap-4 border-b border-white/[0.08] bg-ink/85 px-8 backdrop-blur-xl lg:flex">
             <div className="flex min-w-0 items-center text-[13.5px] text-zinc-500">
               <span className={aba ? "" : "font-semibold text-white"}>{secao?.label ?? "kreativ.ae"}</span>
               {aba && (
