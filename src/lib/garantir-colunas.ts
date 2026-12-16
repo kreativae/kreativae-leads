@@ -107,6 +107,9 @@ async function garantirCodigoOrcamento(): Promise<void> {
   // IVA e itens inclusos (migração 0019).
   await db.execute(sql`alter table "quotes" add column if not exists "vat_rate" integer default 0 not null`);
   await db.execute(sql`alter table "quote_items" add column if not exists "included" boolean default false not null`);
+  // Contato do Destinatário (migração 0020).
+  await db.execute(sql`alter table "quotes" add column if not exists "contact_name" text`);
+  await db.execute(sql`alter table "quotes" add column if not exists "contact_phone" text`);
 }
 
 export function garantirTabelasOrcamentos(): Promise<void> {

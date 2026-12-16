@@ -26,6 +26,8 @@ export async function POST(_req: Request, ctx: Ctx) {
       discountType: q.discountType as DiscountType,
       discountValue: q.discountValue,
       vatRate: q.vatRate,
+      contactName: q.contactName,
+      contactPhone: q.contactPhone,
       intro: q.intro,
       paymentTerms: q.paymentTerms,
       deliveryTerms: q.deliveryTerms,

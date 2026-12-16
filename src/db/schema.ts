@@ -459,6 +459,9 @@ export const quotes = pgTable(
     discountValue: integer("discount_value").notNull().default(0),
     // Kreativ.ae - Digital Agency — IVA em pontos-base (23% = 2300); 0 = sem IVA.
     vatRate: integer("vat_rate").notNull().default(0),
+    // Kreativ.ae - Digital Agency — Quem recebe o orçamento (Destinatário). Vazio = contato do cliente.
+    contactName: text("contact_name"),
+    contactPhone: text("contact_phone"),
     intro: text("intro"),
     paymentTerms: text("payment_terms"),
     deliveryTerms: text("delivery_terms"),

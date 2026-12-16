@@ -38,7 +38,7 @@ import {
 } from "@/lib/quotes";
 import { STATUS_UI } from "@/lib/quotes-ui";
 import { QuoteDocument, type QuoteDocData } from "@/components/quote-document";
-import type { Emissor } from "@/lib/emissor";
+import { formatarIban, type Emissor } from "@/lib/emissor";
 
 interface ClienteOpt {
   id: string;
@@ -73,6 +73,8 @@ interface Form {
   discountType: DiscountType;
   discount: string; // "10" (%) ou "500,00"
   vatRate: number; // pontos-base: 0 ou 2300
+  contactName: string;
+  contactPhone: string;
   intro: string;
   paymentTerms: string;
   deliveryTerms: string;
@@ -130,7 +132,9 @@ const VAZIO: Form = {
   discount: "",
   vatRate: 0,
   intro: "",
-  paymentTerms: "50% na aprovação e 50% na entrega.",
+  contactName: "",
+  contactPhone: "",
+  paymentTerms: "",
   deliveryTerms: "",
   notes: "",
   items: [novaLinha()],
@@ -190,8 +194,13 @@ function Editor({ id }: { id: string }) {
             : "",
       vatRate: q.vatRate ?? 0,
       intro: q.intro ?? "",
-      paymentTerms: q.paymentTerms ?? "",
-      deliveryTerms: q.deliveryTerms ?? "",
+      contactName: q.contactName ?? "",
+      contactPhone: q.contactPhone ?? "",
+      // Condições numa caixa só: o prazo antigo vira a linha "Prazo de produção: …".
+      paymentTerms: [q.paymentTerms, q.deliveryTerms ? `Prazo de produção: ${q.deliveryTerms}` : null]
+        .filter(Boolean)
+        .join("\n"),
+      deliveryTerms: "",
       notes: q.notes ?? "",
       items: (d.items as { description: string; details: string | null; quantity: number; unitPriceCents: number; billing: Billing; included?: boolean }[]).map((i) =>
         novaLinha({
@@ -277,6 +286,23 @@ function Editor({ id }: { id: string }) {
   }, [f]);
   const totais = calcularTotais(itensCalc, { type: f?.discountType ?? "none", value: descontoValor }, f?.vatRate ?? 0);
 
+  // Kreativ.ae - Digital Agency — Linhas prontas para as condições, com os dados de Ajustes.
+  const modelosCondicao = [
+    { rotulo: "Prazo de produção", linhas: "Prazo de produção: em até 60 dias" },
+    { rotulo: "Validade", linhas: "Validade do orçamento: 30 dias" },
+    { rotulo: "Desconto à vista", linhas: "Desconto de 5%: no pagamento à vista" },
+    { rotulo: "Pagamento", linhas: "Pagamento: 50% na aprovação e 50% na entrega" },
+    { rotulo: "Pix", linhas: `Pix: ${emissor?.pix?.trim() || ""}` },
+    {
+      rotulo: "Dados bancários (Portugal)",
+      linhas: [
+        `IBAN: ${emissor?.iban ? formatarIban(emissor.iban) : ""}`,
+        ...(emissor?.bic?.trim() ? [`BIC / SWIFT: ${emissor.bic.trim().toUpperCase()}`] : []),
+        `Titular: ${emissor?.nome?.trim() || ""}`,
+      ].join("\n"),
+    },
+  ];
+
   async function salvar(): Promise<string | null> {
     if (!f) return null;
     setSalvando(true);
@@ -291,8 +317,10 @@ function Editor({ id }: { id: string }) {
         discountValue: descontoValor,
         vatRate: f.vatRate,
         intro: f.intro,
+        contactName: f.contactName,
+        contactPhone: f.contactPhone,
         paymentTerms: f.paymentTerms,
-        deliveryTerms: f.deliveryTerms,
+        deliveryTerms: "",
         notes: f.notes,
         items: itensCalc,
       };
@@ -451,8 +479,8 @@ function Editor({ id }: { id: string }) {
       state: cliente?.state ?? null,
       country: cliente?.country ?? "BR",
     },
-    contactName: meta?.contactName ?? null,
-    contactPhone: meta?.contactPhone ?? null,
+    contactName: f.contactName.trim() || meta?.contactName || null,
+    contactPhone: f.contactPhone.trim() || meta?.contactPhone || null,
     emissor,
   };
 
@@ -556,6 +584,26 @@ function Editor({ id }: { id: string }) {
                       Nenhum cliente ativo. <Link href="/clientes" className="text-volt">Cadastre em Clientes</Link>.
                     </span>
                   )}
+                </label>
+                {/* Kreativ.ae - Digital Agency — Destinatário: quem recebe e telefone. */}
+                <label>
+                  <span className={labelCls}>Contato (destinatário)</span>
+                  <input
+                    value={f.contactName}
+                    onChange={(e) => set("contactName", e.target.value)}
+                    placeholder={meta?.contactName || "Nome de quem recebe"}
+                    className={`${inputCls} mt-1.5`}
+                  />
+                </label>
+                <label>
+                  <span className={labelCls}>Telefone do contato</span>
+                  <input
+                    value={f.contactPhone}
+                    onChange={(e) => set("contactPhone", e.target.value)}
+                    inputMode="tel"
+                    placeholder={meta?.contactPhone || (cliente?.whatsapp ? `+${cliente.whatsapp}` : "+351 900 000 000")}
+                    className={`${inputCls} mt-1.5`}
+                  />
                 </label>
                 <label className="sm:col-span-2">
                   <span className={labelCls}>Título</span>
@@ -714,25 +762,40 @@ function Editor({ id }: { id: string }) {
               </section>
 
               <section className="grid gap-4 rounded-2xl border border-white/[0.07] bg-panel p-5 sm:grid-cols-2">
-                <label>
-                  <span className={labelCls}>Pagamento</span>
+                {/* Kreativ.ae - Digital Agency — Coluna da direita de "Termos e condições":
+                    uma linha por condição; o que vem antes do ":" sai em negrito. */}
+                <div className="sm:col-span-2">
+                  <label htmlFor="condicoes" className={labelCls}>
+                    Condições (coluna da direita)
+                  </label>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {modelosCondicao.map((m) => (
+                      <button
+                        key={m.rotulo}
+                        type="button"
+                        onClick={() => {
+                          const atual = f.paymentTerms.replace(/\s+$/, "");
+                          set("paymentTerms", atual ? `${atual}\n${m.linhas}` : m.linhas);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-full border border-white/10 px-3 py-1 text-[12px] font-semibold text-zinc-300 hover:border-volt/40 hover:text-volt"
+                      >
+                        <Plus className="h-3 w-3" />
+                        {m.rotulo}
+                      </button>
+                    ))}
+                  </div>
                   <textarea
+                    id="condicoes"
                     value={f.paymentTerms}
                     onChange={(e) => set("paymentTerms", e.target.value)}
-                    rows={3}
-                    className={`${inputCls} mt-1.5 resize-y`}
+                    rows={4}
+                    placeholder={"Prazo de produção: em até 60 dias\nPix: sua chave"}
+                    className={`${inputCls} mt-2 resize-y`}
                   />
-                </label>
-                <label>
-                  <span className={labelCls}>Prazo e entrega</span>
-                  <textarea
-                    value={f.deliveryTerms}
-                    onChange={(e) => set("deliveryTerms", e.target.value)}
-                    rows={3}
-                    placeholder="Ex.: 20 dias úteis após o envio do conteúdo."
-                    className={`${inputCls} mt-1.5 resize-y`}
-                  />
-                </label>
+                  <span className="mt-1 block text-[11.5px] text-zinc-500">
+                    Uma condição por linha. O que vem antes do <strong>:</strong> sai em negrito no documento.
+                  </span>
+                </div>
                 <label className="sm:col-span-2">
                   <span className={labelCls}>Observações</span>
                   <textarea

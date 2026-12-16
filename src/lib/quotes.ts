@@ -137,6 +137,9 @@ export interface CamposOrcamento {
   discountValue: number;
   /** IVA em pontos-base: 0 (sem) ou 2300 (23%, Portugal). */
   vatRate: number;
+  /** Destinatário: contato e telefone (vazio = contato do cliente). */
+  contactName: string | null;
+  contactPhone: string | null;
   intro: string | null;
   paymentTerms: string | null;
   deliveryTerms: string | null;
@@ -220,6 +223,8 @@ export function lerOrcamento(
       discountType,
       discountValue,
       vatRate,
+      contactName: textoOpcional(body.contactName, 120),
+      contactPhone: textoOpcional(body.contactPhone, 40),
       intro: textoOpcional(body.intro, 4000),
       paymentTerms: textoOpcional(body.paymentTerms, 4000),
       deliveryTerms: textoOpcional(body.deliveryTerms, 4000),

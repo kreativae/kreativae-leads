@@ -86,8 +86,8 @@ export async function emitirFatura(opts: {
       state: c.state,
       country: c.country,
     },
-    contactName: o.contact?.name ?? null,
-    contactPhone: o.contact?.phone || o.contact?.whatsapp || null,
+    contactName: q.contactName || o.contact?.name || null,
+    contactPhone: q.contactPhone || o.contact?.phone || o.contact?.whatsapp || null,
     emissor,
   };
 

@@ -107,6 +107,35 @@ function telefone(...v: (string | null | undefined)[]): string | null {
   return null;
 }
 
+/**
+ * Kreativ.ae - Digital Agency — Uma linha das condições: o que vem antes do
+ * primeiro ":" sai em negrito ("Prazo de produção: em até 60 dias").
+ * Links (https://…) e linhas sem ":" saem inteiras em texto normal.
+ */
+export function separarRotulo(linha: string): { rotulo: string | null; texto: string } {
+  const i = linha.indexOf(":");
+  if (i <= 0 || i > 60 || linha.slice(i + 1).startsWith("//")) return { rotulo: null, texto: linha };
+  return { rotulo: linha.slice(0, i + 1), texto: linha.slice(i + 1).trim() };
+}
+
+function Condicoes({ texto }: { texto: string }) {
+  return (
+    <>
+      {texto
+        .split("\n")
+        .filter((l) => l.trim())
+        .map((l, k) => {
+          const { rotulo, texto: resto } = separarRotulo(l.trim());
+          return (
+            <p key={k} className="break-words">
+              {rotulo && <strong className="text-[#1a1c22]">{rotulo}</strong>} {resto}
+            </p>
+          );
+        })}
+    </>
+  );
+}
+
 const ROTULO = "text-[11px] font-bold uppercase tracking-[0.02em] text-[#3a3d44]";
 
 /** Modo fatura: mesmo documento, com número da fatura, via (Original/Cópia) e vencimento. */
@@ -342,8 +371,8 @@ export function QuoteDocument({ q, fatura }: { q: QuoteDocData; fatura?: FaturaD
                 desse orçamento.
               </p>
             )}
-            {banco.length > 0 && (
-              <dl className={fatura ? "" : "mt-2"}>
+            {fatura && banco.length > 0 && (
+              <dl>
                 {banco.map(([k, v]) => (
                   <div key={k}>
                     <dt className="inline font-bold text-[#1a1c22]">{k}: </dt>
@@ -354,24 +383,13 @@ export function QuoteDocument({ q, fatura }: { q: QuoteDocData; fatura?: FaturaD
             )}
           </div>
           <div>
-            {q.paymentTerms && <p className="whitespace-pre-line">{q.paymentTerms}</p>}
-            {fatura ? (
+            {q.paymentTerms && <Condicoes texto={q.paymentTerms} />}
+            {!fatura && q.deliveryTerms && <Condicoes texto={`Prazo de produção: ${q.deliveryTerms}`} />}
+            {fatura && (
               <p>
                 <strong className="text-[#1a1c22]">Vencimento:</strong>{" "}
                 {fatura.vencimento ? dataBr(fatura.vencimento, q.client.country) : "pronto pagamento"}
               </p>
-            ) : (
-              <>
-                {q.deliveryTerms && (
-                  <p className="whitespace-pre-line">
-                    <strong className="text-[#1a1c22]">Prazo de produção:</strong> {q.deliveryTerms}
-                  </p>
-                )}
-                <p>
-                  <strong className="text-[#1a1c22]">Validade do orçamento:</strong>{" "}
-                  {q.validUntil ? `até ${dataBr(q.validUntil, q.client.country)}` : "sem prazo definido"}
-                </p>
-              </>
             )}
           </div>
         </div>
