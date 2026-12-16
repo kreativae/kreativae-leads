@@ -13,6 +13,7 @@ import {
   ASSINATURA_PADRAO,
   emissorPreenchido,
   formatarIban,
+  linhasEmissor,
   nomePais,
   type Emissor,
 } from "@/lib/emissor";
@@ -273,7 +274,6 @@ export function QuoteDocument({
         contato,
       ].filter((l): l is string => !!l && !!l.trim());
 
-  const mail = emissor?.email?.trim() || "";
 
   return (
     <article className="doc-folha mx-auto flex w-full max-w-[794px] flex-col overflow-hidden rounded-2xl border border-black/[0.06] bg-white font-[family-name:var(--font-encode)] text-[#3c3c3b] shadow-[0_20px_60px_-30px_rgba(0,0,0,0.35)] sm:min-h-[1123px]">
@@ -460,14 +460,9 @@ export function QuoteDocument({
           <div className="doc-evitar-quebra">
             <p className={ROTULO}>Emitente:</p>
             <p className="font-semibold uppercase">{emissor.nome}</p>
-            {emissor.morada
-              .split("\n")
-              .filter((l) => l.trim())
-              .map((l, k) => (
-                <p key={k}>{l}</p>
-              ))}
-            {mail && <p>{mail}</p>}
-            {emissor.documento && <p>{emissor.documento}</p>}
+            {linhasEmissor(emissor).map((l, k) => (
+              <p key={k}>{l}</p>
+            ))}
           </div>
         )}
       </section>
@@ -477,7 +472,10 @@ export function QuoteDocument({
         <p className={`${ROTULO} leading-[16px]`}>
           {fatura ? "Pagamento:" : "Termos e condições:"}
         </p>
-        <div className="mt-[1.3px] grid gap-x-10 gap-y-3 sm:grid-cols-[250px_minmax(0,1fr)] sm:gap-x-0">
+        {/* Na fatura, a coluna da direita (pagamento após…, vencimento) alinha com o Emitente. */}
+        <div
+          className={`mt-[1.3px] grid gap-x-10 gap-y-3 ${fatura ? "sm:grid-cols-2" : "sm:grid-cols-[250px_minmax(0,1fr)] sm:gap-x-0"}`}
+        >
           <div className="leading-[16px] sm:pl-[2.7px]">
             {!fatura && (
               <p className="max-w-[200px]">

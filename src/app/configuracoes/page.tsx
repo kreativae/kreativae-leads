@@ -1,7 +1,7 @@
 "use client";
 
 import { useConfirm, useToast } from "@/components/ui/overlay";
-import { ASSINATURA_PADRAO, EMISSOR_VAZIO, formatarIban, type Emissor } from "@/lib/emissor";
+import { ASSINATURA_PADRAO, EMISSOR_VAZIO, desmembrarMorada, formatarIban, type Emissor } from "@/lib/emissor";
 import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import {
@@ -1987,7 +1987,7 @@ function DadosFaturacao() {
   useEffect(() => {
     fetch("/api/settings/issuer", { cache: "no-store" })
       .then((r) => r.json())
-      .then((d: { emissor?: Emissor }) => setE(d.emissor ?? { ...EMISSOR_VAZIO }))
+      .then((d: { emissor?: Emissor }) => setE(desmembrarMorada(d.emissor ?? { ...EMISSOR_VAZIO })))
       .catch(() => setE({ ...EMISSOR_VAZIO }));
   }, []);
   if (!e) return <div className="h-40 animate-pulse rounded-xl bg-white/[0.03]" />;
@@ -2010,7 +2010,7 @@ function DadosFaturacao() {
       setErro(d.error ?? "Não foi possível salvar.");
       return;
     }
-    if (d.emissor) setE(d.emissor);
+    if (d.emissor) setE(desmembrarMorada(d.emissor));
     avisar("Dados de faturação salvos");
   }
 
@@ -2037,31 +2037,35 @@ function DadosFaturacao() {
           <input value={e.email} onChange={(ev) => set("email", ev.target.value)} placeholder="contato@seudominio.com" className={campo} />
         </label>
       </div>
+      {/* Kreativ.ae - Digital Agency — Endereço desmembrado: sai no Emitente na mesma ordem do Destinatário. */}
       <label className="block">
-        <span className={rotulo}>Morada</span>
-        <textarea
-          value={e.morada}
-          onChange={(ev) => set("morada", ev.target.value)}
-          rows={3}
-          placeholder={"Rua, número\nCidade - Estado - País"}
-          className={`${campo} h-auto resize-none py-2.5`}
-        />
-        <span className="mt-1 block text-[11.5px] text-zinc-500">Cada linha sai numa linha do documento.</span>
+        <span className={rotulo}>Endereço</span>
+        <input value={e.endereco} onChange={(ev) => set("endereco", ev.target.value)} placeholder="Rua, número" className={campo} />
       </label>
-      {/* Kreativ.ae - Digital Agency — Rodapé do orçamento: RESPONSÁVEL · T · E. */}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
         <label className="block">
-          <span className={rotulo}>Responsável (rodapé do orçamento)</span>
-          <input value={e.responsavel} onChange={(ev) => set("responsavel", ev.target.value)} placeholder="Quem assina o orçamento" className={campo} />
+          <span className={rotulo}>{e.pais === "PT" ? "Código postal" : "CEP"}</span>
+          <input value={e.codigoPostal} onChange={(ev) => set("codigoPostal", ev.target.value)} placeholder={e.pais === "PT" ? "0000-000" : "00000-000"} className={campo} />
         </label>
         <label className="block">
-          <span className={rotulo}>Telefone (rodapé do orçamento)</span>
-          <input value={e.telefone} onChange={(ev) => set("telefone", ev.target.value)} inputMode="tel" placeholder="Ex.: +351 900 000 000" className={campo} />
+          <span className={rotulo}>Cidade</span>
+          <input value={e.cidade} onChange={(ev) => set("cidade", ev.target.value)} className={campo} />
+        </label>
+        <label className="block">
+          <span className={rotulo}>{e.pais === "PT" ? "Distrito" : "Estado"}</span>
+          <input value={e.estado} onChange={(ev) => set("estado", ev.target.value)} className={campo} />
+        </label>
+        <label className="block">
+          <span className={rotulo}>País</span>
+          <select value={e.pais || "BR"} onChange={(ev) => set("pais", ev.target.value)} className={campo}>
+            <option value="BR">Brasil</option>
+            <option value="PT">Portugal</option>
+          </select>
         </label>
       </div>
       <label className="block">
         <span className={rotulo}>Nº fiscal (opcional)</span>
-        <input value={e.documento} onChange={(ev) => set("documento", ev.target.value)} placeholder="Ex.: NIF 123456789 ou CPF/CNPJ" className={campo} />
+        <input value={e.documento} onChange={(ev) => set("documento", ev.target.value)} placeholder="Ex.: NIF 123456789 ou CPF 000.000.000-00" className={campo} />
       </label>
       <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <label className="block">
