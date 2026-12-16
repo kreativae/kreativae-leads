@@ -1,4 +1,4 @@
-/* Kreativ.ae - Digital Agency — Uma fatura: ler e mudar o estado (paga / anulada). */
+/* Kreativ.ae - Digital Agency — Uma fatura: ler, mudar o estado (paga / anulada), arquivar e excluir. */
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -32,7 +32,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
   await garantirTabelasFaturas();
   const { id } = await ctx.params;
   if (!RE_UUID.test(id)) return NextResponse.json({ ok: false, error: "Fatura não encontrada." }, { status: 404 });
-  let body: { status?: unknown } = {};
+  let body: { status?: unknown; archived?: unknown } = {};
   try {
     body = await req.json();
   } catch {
@@ -40,6 +40,15 @@ export async function PATCH(req: Request, ctx: Ctx) {
   }
   const [atual] = await db.select().from(invoices).where(eq(invoices.id, id)).limit(1);
   if (!atual) return NextResponse.json({ ok: false, error: "Fatura não encontrada." }, { status: 404 });
+  // { archived: true | false } — vale para qualquer estado, inclusive anulada.
+  if (typeof body.archived === "boolean") {
+    const [inv] = await db
+      .update(invoices)
+      .set({ archivedAt: body.archived ? new Date() : null, updatedAt: new Date() })
+      .where(eq(invoices.id, id))
+      .returning();
+    return NextResponse.json({ ok: true, invoice: inv });
+  }
   if (atual.status === "cancelled")
     return NextResponse.json({ ok: false, error: "Fatura anulada não muda mais de estado." }, { status: 409 });
   const agora = new Date();
@@ -54,4 +63,16 @@ export async function PATCH(req: Request, ctx: Ctx) {
     .where(eq(invoices.id, id))
     .returning();
   return NextResponse.json({ ok: true, invoice: inv });
+}
+
+/** Exclui a fatura de vez. */
+export async function DELETE(_req: Request, ctx: Ctx) {
+  const auth = await requireUser();
+  if (auth.error) return auth.error;
+  await garantirTabelasFaturas();
+  const { id } = await ctx.params;
+  if (!RE_UUID.test(id)) return NextResponse.json({ ok: false, error: "Fatura não encontrada." }, { status: 404 });
+  const apagadas = await db.delete(invoices).where(eq(invoices.id, id)).returning({ id: invoices.id });
+  if (!apagadas.length) return NextResponse.json({ ok: false, error: "Fatura não encontrada." }, { status: 404 });
+  return NextResponse.json({ ok: true });
 }

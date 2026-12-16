@@ -170,7 +170,8 @@ function AgendaConteudo() {
       ) : modo === "semana" ? (
         <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_300px]">
         <div className="overflow-hidden rounded-2xl border border-white/[0.07] bg-panel">
-          <div className="grid grid-cols-[52px_repeat(7,minmax(0,1fr))] border-b border-[var(--agenda-borda)]">
+          {/* Kreativ.ae - Digital Agency — Mesmo espaço da barra de rolagem no topo e na grade: colunas alinhadas. */}
+          <div className="grid grid-cols-[52px_repeat(7,minmax(0,1fr))] overflow-y-hidden border-b border-[var(--agenda-borda)] [scrollbar-gutter:stable]">
             <div />
             {dias.map((d, i) => {
               const hoje = mesmoDia(d, agora);
@@ -184,7 +185,7 @@ function AgendaConteudo() {
               );
             })}
           </div>
-          <div ref={grade} className="relative max-h-[calc(100vh-280px)] min-h-[420px] overflow-y-auto">
+          <div ref={grade} className="relative max-h-[calc(100vh-280px)] min-h-[420px] overflow-y-auto [scrollbar-gutter:stable]">
             <div className="grid grid-cols-[52px_repeat(7,minmax(0,1fr))]" style={{ height: 24 * HORA_PX }}>
               <div className="relative">
                 {Array.from({ length: 24 }, (_, h) => (

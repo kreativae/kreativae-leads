@@ -335,6 +335,7 @@ export function garantirTabelasFaturas(): Promise<void> {
       )
     `);
     await db.execute(sql`create unique index if not exists "invoices_number_key" on "invoices" ("number")`);
+    await db.execute(sql`alter table "invoices" add column if not exists "archived_at" timestamp with time zone`);
   })().catch((err) => {
     prontoFaturas = null;
     throw err;

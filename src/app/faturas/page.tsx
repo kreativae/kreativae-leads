@@ -4,8 +4,8 @@
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Loader2, Plus, ReceiptText, Search, X } from "lucide-react";
-import { Dialog, SheetFooter } from "@/components/ui/overlay";
+import { Archive, ArchiveRestore, Loader2, Plus, ReceiptText, Search, Trash2, X } from "lucide-react";
+import { Dialog, SheetFooter, useConfirm } from "@/components/ui/overlay";
 import { formatarMoeda, numeroOrcamento } from "@/lib/quotes";
 
 interface FaturaRow {
@@ -17,6 +17,7 @@ interface FaturaRow {
   issuedOn: string;
   dueOn: string | null;
   clientName: string;
+  archivedAt: string | null;
 }
 interface QuoteOpt {
   id: string;
@@ -40,6 +41,7 @@ const FILTROS = [
   ["issued", "Em aberto"],
   ["paid", "Pagas"],
   ["cancelled", "Anuladas"],
+  ["arquivadas", "Arquivadas"],
 ] as const;
 
 const inputCls =
@@ -180,9 +182,13 @@ function FaturasConteudo() {
   const [busca, setBusca] = useState("");
   const novo = sp.get("novo") === "1";
 
+  const confirmar = useConfirm();
+  const [erroAcao, setErroAcao] = useState<string | null>(null);
+
   const load = useCallback(async () => {
     const qs = new URLSearchParams();
-    if (filtro) qs.set("status", filtro);
+    if (filtro === "arquivadas") qs.set("arquivadas", "1");
+    else if (filtro) qs.set("status", filtro);
     if (busca) qs.set("q", busca);
     const res = await fetch(`/api/invoices?${qs}`, { cache: "no-store" });
     const d = (await res.json()) as { invoices?: FaturaRow[] };
@@ -197,6 +203,30 @@ function FaturasConteudo() {
     const t = setTimeout(() => setBusca(limpo.length >= 2 ? limpo : ""), 300);
     return () => clearTimeout(t);
   }, [termo]);
+
+  // Kreativ.ae - Digital Agency — Arquivar / desarquivar e excluir direto da lista.
+  async function arquivar(f: FaturaRow, arquivar: boolean) {
+    setErroAcao(null);
+    const res = await fetch(`/api/invoices/${f.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ archived: arquivar }),
+    });
+    if (!res.ok) setErroAcao("Não foi possível arquivar a fatura.");
+    load();
+  }
+  async function excluir(f: FaturaRow) {
+    const ok = await confirmar({
+      title: `Excluir a fatura #${f.code}?`,
+      body: "Ela some do sistema de vez e não dá para desfazer. Para só tirar da lista, use Arquivar.",
+      confirmLabel: "Excluir fatura",
+    });
+    if (!ok) return;
+    setErroAcao(null);
+    const res = await fetch(`/api/invoices/${f.id}`, { method: "DELETE" });
+    if (!res.ok) setErroAcao("Não foi possível excluir a fatura.");
+    load();
+  }
 
   // Em aberto, por moeda.
   const abertas = (lista ?? []).filter((f) => f.status === "issued");
@@ -259,6 +289,8 @@ function FaturasConteudo() {
         </div>
       </div>
 
+      {erroAcao && <p className="text-[12.5px] text-red-300">{erroAcao}</p>}
+
       {lista === null ? (
         <div className="flex justify-center py-20">
           <Loader2 className="h-5 w-5 animate-spin text-volt" />
@@ -267,7 +299,7 @@ function FaturasConteudo() {
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-white/[0.09] px-6 py-20 text-center">
           <ReceiptText className="h-8 w-8 text-zinc-600" />
           <p className="max-w-sm text-[13.5px] text-zinc-500">
-            {busca || filtro ? "Nenhuma fatura com esse filtro." : "Nenhuma fatura ainda. Emita a primeira a partir de um orçamento aprovado."}
+            {filtro === "arquivadas" ? "Nenhuma fatura arquivada." : busca || filtro ? "Nenhuma fatura com esse filtro." : "Nenhuma fatura ainda. Emita a primeira a partir de um orçamento aprovado."}
           </p>
         </div>
       ) : (
@@ -275,29 +307,53 @@ function FaturasConteudo() {
           {lista.map((f) => {
             const st = ESTADO[f.status] ?? ESTADO.issued;
             return (
-              <Link
+              <div
                 key={f.id}
-                href={`/fatura/${f.id}`}
-                className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-white/[0.05] px-4 py-3.5 transition-colors last:border-0 hover:bg-white/[0.02]"
+                className="group flex items-center border-b border-white/[0.05] transition-colors last:border-0 hover:bg-white/[0.02]"
               >
-                <span className="w-[74px] shrink-0 font-mono text-[12px] text-zinc-500">#{f.code}</span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[14px] font-semibold text-zinc-100">{f.clientName}</p>
-                  <p className="truncate text-[12px] text-zinc-500">
-                    Emitida {dataCurta(f.issuedOn)}
-                    {f.dueOn && ` · vence ${dataCurta(f.dueOn)}`}
+                <Link
+                  href={`/fatura/${f.id}`}
+                  className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 py-3.5 pl-4"
+                >
+                  <span className="w-[74px] shrink-0 font-mono text-[12px] text-zinc-500">#{f.code}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[14px] font-semibold text-zinc-100">{f.clientName}</p>
+                    <p className="truncate text-[12px] text-zinc-500">
+                      Emitida {dataCurta(f.issuedOn)}
+                      {f.dueOn && ` · vence ${dataCurta(f.dueOn)}`}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {vencida(f) && (
+                      <span className="rounded-full border border-red-400/30 px-2 py-0.5 text-[10.5px] font-semibold text-red-300">Vencida</span>
+                    )}
+                    <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${st.cls}`}>{st.label}</span>
+                  </div>
+                  <p className="w-full text-right font-display text-[15px] font-bold tabular-nums text-white sm:w-40">
+                    {formatarMoeda(f.totalCents, f.currency)}
                   </p>
+                </Link>
+                <div className="flex shrink-0 items-center gap-0.5 px-2 transition-opacity sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
+                  <button
+                    type="button"
+                    onClick={() => arquivar(f, !f.archivedAt)}
+                    title={f.archivedAt ? "Desarquivar" : "Arquivar"}
+                    aria-label={`${f.archivedAt ? "Desarquivar" : "Arquivar"} fatura #${f.code}`}
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-500 hover:bg-white/[0.06] hover:text-zinc-100"
+                  >
+                    {f.archivedAt ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => excluir(f)}
+                    title="Excluir"
+                    aria-label={`Excluir fatura #${f.code}`}
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-500 hover:bg-red-400/10 hover:text-red-300"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
                 </div>
-                <div className="flex items-center gap-2">
-                  {vencida(f) && (
-                    <span className="rounded-full border border-red-400/30 px-2 py-0.5 text-[10.5px] font-semibold text-red-300">Vencida</span>
-                  )}
-                  <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${st.cls}`}>{st.label}</span>
-                </div>
-                <p className="w-full text-right font-display text-[15px] font-bold tabular-nums text-white sm:w-40">
-                  {formatarMoeda(f.totalCents, f.currency)}
-                </p>
-              </Link>
+              </div>
             );
           })}
         </div>

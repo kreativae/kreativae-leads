@@ -155,6 +155,13 @@
       "when": 1797381010036,
       "tag": "0021_produtos_orcamento",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797419439406,
+      "tag": "0022_faturas_arquivadas",
+      "breakpoints": true
     }
   ]
 }

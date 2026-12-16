@@ -1,6 +1,6 @@
 /* Kreativ.ae - Digital Agency — Lista e emissão de faturas. */
 import { NextResponse } from "next/server";
-import { and, desc, eq, ilike, or, type SQL } from "drizzle-orm";
+import { and, desc, eq, ilike, isNotNull, isNull, or, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { clients, invoices } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -21,6 +21,8 @@ export async function GET(req: Request) {
   const q = url.searchParams.get("q")?.trim().slice(0, 80);
   const quoteId = url.searchParams.get("quoteId");
   const filtros: SQL[] = [];
+  // Arquivadas só aparecem quando pedidas (?arquivadas=1).
+  filtros.push(url.searchParams.get("arquivadas") === "1" ? isNotNull(invoices.archivedAt) : isNull(invoices.archivedAt));
   if (status && (INVOICE_STATUSES as readonly string[]).includes(status)) filtros.push(eq(invoices.status, status));
   if (quoteId && RE_UUID.test(quoteId)) filtros.push(eq(invoices.quoteId, quoteId));
   if (q) {
@@ -40,6 +42,7 @@ export async function GET(req: Request) {
       quoteId: invoices.quoteId,
       clientId: invoices.clientId,
       clientName: clients.name,
+      archivedAt: invoices.archivedAt,
     })
     .from(invoices)
     .innerJoin(clients, eq(clients.id, invoices.clientId))
