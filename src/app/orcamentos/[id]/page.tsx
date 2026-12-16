@@ -28,6 +28,7 @@ import {
 import {
   BILLINGS,
   calcularTotais,
+  IVA_PT,
   formatarMoeda,
   lerValorEmCentavos,
   numeroOrcamento,
@@ -62,6 +63,7 @@ interface LinhaItem {
   quantity: string;
   price: string; // como digitado
   billing: Billing;
+  included: boolean;
 }
 interface Form {
   clientId: string;
@@ -70,6 +72,7 @@ interface Form {
   validUntil: string;
   discountType: DiscountType;
   discount: string; // "10" (%) ou "500,00"
+  vatRate: number; // pontos-base: 0 ou 2300
   intro: string;
   paymentTerms: string;
   deliveryTerms: string;
@@ -100,6 +103,7 @@ const novaLinha = (p: Partial<LinhaItem> = {}): LinhaItem => ({
   quantity: "1",
   price: "",
   billing: "one_time",
+  included: false,
   ...p,
 });
 
@@ -123,6 +127,7 @@ const VAZIO: Form = {
   validUntil: daquiA(15),
   discountType: "none",
   discount: "",
+  vatRate: 0,
   intro: "",
   paymentTerms: "50% na aprovação e 50% na entrega.",
   deliveryTerms: "",
@@ -182,17 +187,19 @@ function Editor({ id }: { id: string }) {
           : q.discountType === "amount"
             ? centavosParaTexto(q.discountValue)
             : "",
+      vatRate: q.vatRate ?? 0,
       intro: q.intro ?? "",
       paymentTerms: q.paymentTerms ?? "",
       deliveryTerms: q.deliveryTerms ?? "",
       notes: q.notes ?? "",
-      items: (d.items as { description: string; details: string | null; quantity: number; unitPriceCents: number; billing: Billing }[]).map((i) =>
+      items: (d.items as { description: string; details: string | null; quantity: number; unitPriceCents: number; billing: Billing; included?: boolean }[]).map((i) =>
         novaLinha({
           description: i.description,
           details: i.details ?? "",
           quantity: String(i.quantity).replace(".", ","),
-          price: centavosParaTexto(i.unitPriceCents),
+          price: i.included ? "" : centavosParaTexto(i.unitPriceCents),
           billing: i.billing,
+          included: !!i.included,
         }),
       ),
     });
@@ -255,8 +262,9 @@ function Editor({ id }: { id: string }) {
         description: i.description.trim(),
         details: i.details.trim() || null,
         quantity: Number(i.quantity.replace(",", ".")) || 0,
-        unitPriceCents: lerValorEmCentavos(i.price) ?? 0,
+        unitPriceCents: i.included ? 0 : (lerValorEmCentavos(i.price) ?? 0),
         billing: i.billing,
+        included: i.included,
       })),
     [f?.items],
   );
@@ -265,7 +273,7 @@ function Editor({ id }: { id: string }) {
     if (f.discountType === "percent") return Math.round((Number(f.discount.replace(",", ".")) || 0) * 100);
     return lerValorEmCentavos(f.discount) ?? 0;
   }, [f]);
-  const totais = calcularTotais(itensCalc, { type: f?.discountType ?? "none", value: descontoValor });
+  const totais = calcularTotais(itensCalc, { type: f?.discountType ?? "none", value: descontoValor }, f?.vatRate ?? 0);
 
   async function salvar(): Promise<string | null> {
     if (!f) return null;
@@ -279,6 +287,7 @@ function Editor({ id }: { id: string }) {
         validUntil: f.validUntil || null,
         discountType: f.discountType,
         discountValue: descontoValor,
+        vatRate: f.vatRate,
         intro: f.intro,
         paymentTerms: f.paymentTerms,
         deliveryTerms: f.deliveryTerms,
@@ -415,6 +424,7 @@ function Editor({ id }: { id: string }) {
     validUntil: f.validUntil || null,
     discountType: f.discountType,
     discountValue: descontoValor,
+    vatRate: f.vatRate,
     intro: f.intro || null,
     paymentTerms: f.paymentTerms || null,
     deliveryTerms: f.deliveryTerms || null,
@@ -430,6 +440,7 @@ function Editor({ id }: { id: string }) {
       document: cliente?.document ?? null,
       docType: cliente?.docType ?? null,
       email: cliente?.email ?? null,
+      whatsapp: cliente?.whatsapp ?? null,
       billingEmail: cliente?.billingEmail ?? null,
       address: cliente?.address ?? null,
       neighborhood: cliente?.neighborhood ?? null,
@@ -628,7 +639,7 @@ function Editor({ id }: { id: string }) {
                           rows={1}
                           className={`${inputCls} mt-2 resize-y text-[12.5px]`}
                         />
-                        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-[90px_1fr_130px_1fr]">
+                        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-[90px_1fr_auto_130px_1fr]">
                           <input
                             value={it.quantity}
                             onChange={(e) => setItem(it.key, { quantity: e.target.value })}
@@ -637,7 +648,8 @@ function Editor({ id }: { id: string }) {
                             className={`${inputCls} text-right tabular-nums`}
                           />
                           <input
-                            value={it.price}
+                            value={it.included ? "Incluso" : it.price}
+                            disabled={it.included}
                             onChange={(e) => setItem(it.key, { price: e.target.value })}
                             onBlur={() => {
                               const c = lerValorEmCentavos(it.price);
@@ -646,8 +658,18 @@ function Editor({ id }: { id: string }) {
                             inputMode="decimal"
                             placeholder="Valor unitário"
                             aria-label="Valor unitário"
-                            className={`${inputCls} text-right tabular-nums`}
+                            className={`${inputCls} text-right tabular-nums disabled:opacity-60`}
                           />
+                          {/* Kreativ.ae - Digital Agency — Item sem custo: sai "INCLUSO" no lugar do valor. */}
+                          <label className="flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg px-1 text-[12.5px] font-semibold text-zinc-300">
+                            <input
+                              type="checkbox"
+                              checked={it.included}
+                              onChange={(e) => setItem(it.key, { included: e.target.checked })}
+                              className="h-4 w-4 accent-[var(--color-volt)]"
+                            />
+                            Incluso
+                          </label>
                           <select
                             value={it.billing}
                             onChange={(e) => setItem(it.key, { billing: e.target.value as Billing })}
@@ -661,8 +683,14 @@ function Editor({ id }: { id: string }) {
                             ))}
                           </select>
                           <p className="flex items-center justify-end text-[13.5px] font-semibold tabular-nums text-zinc-200">
-                            {moeda(Math.round(q * p))}
-                            {BILLINGS.find((b) => b.key === it.billing)?.sufixo}
+                            {it.included ? (
+                              "Incluso"
+                            ) : (
+                              <>
+                                {moeda(Math.round(q * p))}
+                                {BILLINGS.find((b) => b.key === it.billing)?.sufixo}
+                              </>
+                            )}
                           </p>
                         </div>
                       </div>
@@ -739,19 +767,37 @@ function Editor({ id }: { id: string }) {
                 aria-label="Valor do desconto"
                 className={`${inputCls} text-right`}
               />
+              {/* Kreativ.ae - Digital Agency — IVA opcional (Portugal / euro). */}
+              {(f.currency === "EUR" || cliente?.country === "PT" || f.vatRate > 0) && (
+                <label className="col-span-2 mt-1 flex cursor-pointer items-center gap-2 text-[13px] text-zinc-300">
+                  <input
+                    type="checkbox"
+                    checked={f.vatRate > 0}
+                    onChange={(e) => set("vatRate", e.target.checked ? IVA_PT : 0)}
+                    className="h-4 w-4 accent-[var(--color-volt)]"
+                  />
+                  Acrescentar IVA 23%
+                </label>
+              )}
             </fieldset>
             <dl className="space-y-1.5 text-[13px]">
+              {(totais.discountCents > 0 || totais.vatOneTimeCents > 0) && (
+                <div className="flex justify-between text-zinc-400">
+                  <dt>Subtotal</dt>
+                  <dd className="tabular-nums">{moeda(totais.subtotalOneTimeCents)}</dd>
+                </div>
+              )}
               {totais.discountCents > 0 && (
-                <>
-                  <div className="flex justify-between text-zinc-400">
-                    <dt>Subtotal</dt>
-                    <dd className="tabular-nums">{moeda(totais.subtotalOneTimeCents)}</dd>
-                  </div>
-                  <div className="flex justify-between text-zinc-400">
-                    <dt>Desconto</dt>
-                    <dd className="tabular-nums">− {moeda(totais.discountCents)}</dd>
-                  </div>
-                </>
+                <div className="flex justify-between text-zinc-400">
+                  <dt>Desconto</dt>
+                  <dd className="tabular-nums">− {moeda(totais.discountCents)}</dd>
+                </div>
+              )}
+              {totais.vatOneTimeCents > 0 && (
+                <div className="flex justify-between text-zinc-400">
+                  <dt>IVA 23%</dt>
+                  <dd className="tabular-nums">+ {moeda(totais.vatOneTimeCents)}</dd>
+                </div>
               )}
               <div className="flex items-baseline justify-between border-t border-white/[0.08] pt-2">
                 <dt className="font-semibold text-zinc-300">Projeto</dt>

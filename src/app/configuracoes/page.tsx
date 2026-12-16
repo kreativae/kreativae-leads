@@ -2048,6 +2048,17 @@ function DadosFaturacao() {
         />
         <span className="mt-1 block text-[11.5px] text-zinc-500">Cada linha sai numa linha do documento.</span>
       </label>
+      {/* Kreativ.ae - Digital Agency — Rodapé do orçamento: RESPONSÁVEL · T · E. */}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block">
+          <span className={rotulo}>Responsável (rodapé do orçamento)</span>
+          <input value={e.responsavel} onChange={(ev) => set("responsavel", ev.target.value)} placeholder="Quem assina o orçamento" className={campo} />
+        </label>
+        <label className="block">
+          <span className={rotulo}>Telefone (rodapé do orçamento)</span>
+          <input value={e.telefone} onChange={(ev) => set("telefone", ev.target.value)} inputMode="tel" placeholder="Ex.: +351 900 000 000" className={campo} />
+        </label>
+      </div>
       <label className="block">
         <span className={rotulo}>Nº fiscal (opcional)</span>
         <input value={e.documento} onChange={(ev) => set("documento", ev.target.value)} placeholder="Ex.: NIF 123456789 ou CPF/CNPJ" className={campo} />

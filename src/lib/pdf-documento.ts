@@ -5,13 +5,19 @@ import { A4_ALTURA_PX, A4_LARGURA_PX } from "@/components/ajuste-impressao";
 
 /** O layout de celular esconde colunas da tabela; no PDF sai sempre o de computador. */
 function forcarLayoutDeComputador(raiz: HTMLElement) {
-  raiz.querySelectorAll<HTMLElement>('[class*="sm:table-cell"]').forEach((e) => e.classList.remove("hidden"));
+  raiz.classList.add("doc-pc");
+  raiz
+    .querySelectorAll<HTMLElement>('[class*="sm:table-cell"], [class*="sm:block"], [class*="sm:flex"]')
+    .forEach((e) => e.classList.remove("hidden"));
   raiz.querySelectorAll<HTMLElement>('[class~="sm:hidden"]').forEach((e) => e.remove());
   raiz.querySelectorAll<HTMLElement>('[class~="sm:grid-cols-2"]').forEach((e) => {
     e.style.gridTemplateColumns = "repeat(2, minmax(0, 1fr))";
   });
   raiz.querySelectorAll<HTMLElement>('[class~="sm:text-right"]').forEach((e) => {
     e.style.textAlign = "right";
+  });
+  raiz.querySelectorAll<HTMLElement>('[class~="sm:w-[352px]"]').forEach((e) => {
+    e.style.width = "352px";
   });
 }
 
@@ -31,9 +37,10 @@ export async function baixarPdfDaFolha(folha: HTMLElement, nome: string): Promis
     border: "0",
     borderRadius: "0",
     boxShadow: "none",
-    padding: "53px 57px",
+    padding: "0",
     filter: "grayscale(1)",
   });
+  copia.style.setProperty("--doc-acento", "#111111");
   caixa.appendChild(copia);
   document.body.appendChild(caixa);
 

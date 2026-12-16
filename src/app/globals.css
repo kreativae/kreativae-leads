@@ -477,6 +477,33 @@ html.light .leaflet-control-attribution {
 .doc-publico {
   --color-white: #ffffff;
 }
+/* Kreativ.ae - Digital Agency — Folha no modelo da empresa: margem lateral da
+   folha (a faixa azul sangra à esquerda, a caixa do total à direita), cor de
+   destaque e a grade Detalhes / Valor unitário / Qtd / Total. */
+.doc-folha {
+  --doc-px: 24px;
+  --doc-acento: #2eabe2;
+}
+.doc-grade {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 16px;
+}
+@media (min-width: 640px) {
+  .doc-folha {
+    --doc-px: 86px;
+  }
+  .doc-grade {
+    grid-template-columns: minmax(0, 1fr) 120px 60px 112px;
+  }
+}
+/* PDF gerado no celular: sai com o layout de computador. */
+.doc-folha.doc-pc {
+  --doc-px: 86px;
+}
+.doc-pc .doc-grade {
+  grid-template-columns: minmax(0, 1fr) 120px 60px 112px;
+}
 /* Documento é sempre claro, mesmo com o app no tema escuro (senão a margem
    da folha no PDF sai preta). */
 :root:has(.doc-publico) {
@@ -527,7 +554,8 @@ body:has(.doc-publico).noise::after {
   }
   .doc-folha:not(.doc-contrato) {
     page: folha;
-    padding: 14mm 15mm !important;
+    padding: 0 !important;
+    --doc-acento: #111111;
     zoom: var(--doc-zoom, 1);
     filter: grayscale(1);
     break-inside: avoid;

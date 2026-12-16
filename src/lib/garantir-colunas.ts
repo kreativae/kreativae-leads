@@ -104,6 +104,9 @@ let prontoOrcamentos: Promise<void> | null = null;
 async function garantirCodigoOrcamento(): Promise<void> {
   await db.execute(sql`alter table "quotes" add column if not exists "code" text`);
   await db.execute(sql`create unique index if not exists "quotes_code_key" on "quotes" ("code")`);
+  // IVA e itens inclusos (migração 0019).
+  await db.execute(sql`alter table "quotes" add column if not exists "vat_rate" integer default 0 not null`);
+  await db.execute(sql`alter table "quote_items" add column if not exists "included" boolean default false not null`);
 }
 
 export function garantirTabelasOrcamentos(): Promise<void> {

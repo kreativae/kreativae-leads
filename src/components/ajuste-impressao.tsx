@@ -13,14 +13,11 @@ export function AjusteImpressao() {
     const antes = () => {
       const el = folha();
       if (!el) return;
-      // Mede como fica na largura do papel, com a margem de impressão (14mm ≈ 53px).
+      // Mede como fica na largura do papel (a folha já leva a própria margem).
       const w = el.style.width;
-      const pad = el.style.padding;
       el.style.width = `${A4_LARGURA_PX}px`;
-      el.style.padding = "53px 57px";
       const altura = el.scrollHeight;
       el.style.width = w;
-      el.style.padding = pad;
       el.style.setProperty("--doc-zoom", String(Math.min(1, (A4_ALTURA_PX - 4) / altura)));
     };
     const depois = () => folha()?.style.removeProperty("--doc-zoom");

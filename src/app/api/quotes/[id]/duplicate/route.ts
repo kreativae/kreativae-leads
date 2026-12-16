@@ -25,6 +25,7 @@ export async function POST(_req: Request, ctx: Ctx) {
       validUntil: null,
       discountType: q.discountType as DiscountType,
       discountValue: q.discountValue,
+      vatRate: q.vatRate,
       intro: q.intro,
       paymentTerms: q.paymentTerms,
       deliveryTerms: q.deliveryTerms,
@@ -36,6 +37,7 @@ export async function POST(_req: Request, ctx: Ctx) {
       quantity: i.quantity,
       unitPriceCents: i.unitPriceCents,
       billing: i.billing as Billing,
+      included: i.included,
     })),
     auth.user.id,
   );

@@ -26,7 +26,28 @@ describe("calcularTotais", () => {
       totalOneTimeCents: 500_100,
       totalMonthlyCents: 9_900,
       totalYearlyCents: 6_000,
+      vatRate: 0,
+      vatOneTimeCents: 0,
+      vatMonthlyCents: 0,
+      vatYearlyCents: 0,
     });
+  });
+  // Kreativ.ae - Digital Agency — IVA 23% (Portugal) e itens inclusos.
+  it("IVA 23% depois do desconto, também nas recorrências", () => {
+    const t = calcularTotais(itens, { type: "percent", value: 1000 }, 2300);
+    expect(t.vatOneTimeCents).toBe(Math.round(450_090 * 0.23));
+    expect(t.totalOneTimeCents).toBe(450_090 + Math.round(450_090 * 0.23));
+    expect(t.totalMonthlyCents).toBe(9_900 + Math.round(9_900 * 0.23));
+  });
+  it("item incluso não soma no total", () => {
+    const t = calcularTotais(
+      [
+        { quantity: 1, unitPriceCents: 830_000, billing: "one_time" },
+        { quantity: 1, unitPriceCents: 50_000, billing: "one_time", included: true },
+      ],
+      { type: "none", value: 0 },
+    );
+    expect(t.totalOneTimeCents).toBe(830_000);
   });
   it("desconto percentual só no valor único", () => {
     const t = calcularTotais(itens, { type: "percent", value: 1000 }); // 10%

@@ -1,4 +1,5 @@
 import {
+  boolean,
   date,
   doublePrecision,
   index,
@@ -456,6 +457,8 @@ export const quotes = pgTable(
     discountType: text("discount_type").notNull().default("none"), // none | percent | amount
     // percent: pontos-base (10,5% = 1050); amount: centavos.
     discountValue: integer("discount_value").notNull().default(0),
+    // Kreativ.ae - Digital Agency — IVA em pontos-base (23% = 2300); 0 = sem IVA.
+    vatRate: integer("vat_rate").notNull().default(0),
     intro: text("intro"),
     paymentTerms: text("payment_terms"),
     deliveryTerms: text("delivery_terms"),
@@ -493,6 +496,8 @@ export const quoteItems = pgTable("quote_items", {
   unitPriceCents: integer("unit_price_cents").notNull().default(0),
   // Site é pagamento único; hospedagem/manutenção costumam ser recorrentes.
   billing: text("billing").notNull().default("one_time"), // one_time | monthly | yearly
+  // Kreativ.ae - Digital Agency — Entra sem custo: sai "INCLUSO" no documento.
+  included: boolean("included").notNull().default(false),
 });
 
 /**

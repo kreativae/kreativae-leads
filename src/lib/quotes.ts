@@ -25,19 +25,33 @@ export interface ItemCalc {
   quantity: number;
   unitPriceCents: number;
   billing: Billing;
+  /** Kreativ.ae - Digital Agency — Item que entra sem custo: sai "INCLUSO" no documento. */
+  included?: boolean;
 }
+
+/** IVA normal em Portugal, em pontos-base (23% = 2300). */
+export const IVA_PT = 2300;
 
 export interface Totais {
   subtotalOneTimeCents: number;
   discountCents: number;
+  /** Com IVA, quando houver. */
   totalOneTimeCents: number;
   totalMonthlyCents: number;
   totalYearlyCents: number;
+  /** IVA em pontos-base (0 = sem IVA) e quanto ele soma em cada total. */
+  vatRate: number;
+  vatOneTimeCents: number;
+  vatMonthlyCents: number;
+  vatYearlyCents: number;
 }
 
 export function totalItem(i: ItemCalc): number {
+  if (i.included) return 0;
   return Math.round(i.quantity * i.unitPriceCents);
 }
+
+const iva = (base: number, rate: number) => Math.round((base * rate) / 10_000);
 
 /**
  * O desconto vale só sobre o valor único (o projeto); recorrências ficam
@@ -47,6 +61,7 @@ export function totalItem(i: ItemCalc): number {
 export function calcularTotais(
   itens: ItemCalc[],
   desconto: { type: DiscountType; value: number },
+  vatRate = 0,
 ): Totais {
   const soma = (b: Billing) =>
     itens.filter((i) => i.billing === b).reduce((s, i) => s + totalItem(i), 0);
@@ -55,12 +70,23 @@ export function calcularTotais(
   if (desconto.type === "percent") desc = Math.round((sub * desconto.value) / 10_000);
   else if (desconto.type === "amount") desc = desconto.value;
   desc = Math.max(0, Math.min(desc, sub));
+  const rate = Math.max(0, Math.min(vatRate || 0, 10_000));
+  const base = sub - desc;
+  const mes = soma("monthly");
+  const ano = soma("yearly");
+  const vOne = iva(base, rate);
+  const vMes = iva(mes, rate);
+  const vAno = iva(ano, rate);
   return {
     subtotalOneTimeCents: sub,
     discountCents: desc,
-    totalOneTimeCents: sub - desc,
-    totalMonthlyCents: soma("monthly"),
-    totalYearlyCents: soma("yearly"),
+    totalOneTimeCents: base + vOne,
+    totalMonthlyCents: mes + vMes,
+    totalYearlyCents: ano + vAno,
+    vatRate: rate,
+    vatOneTimeCents: vOne,
+    vatMonthlyCents: vMes,
+    vatYearlyCents: vAno,
   };
 }
 
@@ -99,6 +125,7 @@ export interface ItemEntrada {
   quantity: number;
   unitPriceCents: number;
   billing: Billing;
+  included: boolean;
 }
 
 export interface CamposOrcamento {
@@ -108,6 +135,8 @@ export interface CamposOrcamento {
   validUntil: string | null;
   discountType: DiscountType;
   discountValue: number;
+  /** IVA em pontos-base: 0 (sem) ou 2300 (23%, Portugal). */
+  vatRate: number;
   intro: string | null;
   paymentTerms: string | null;
   deliveryTerms: string | null;
@@ -150,6 +179,9 @@ export function lerOrcamento(
     discountValue = n;
   }
 
+  const vatRate = body.vatRate === undefined || body.vatRate === null ? 0 : Number(body.vatRate);
+  if (!Number.isInteger(vatRate) || vatRate < 0 || vatRate > 10_000) return { ok: false, error: "IVA inválido." };
+
   if (!Array.isArray(body.items)) return { ok: false, error: "Itens ausentes." };
   if (body.items.length > 100) return { ok: false, error: "No máximo 100 itens." };
   const itens: ItemEntrada[] = [];
@@ -157,7 +189,8 @@ export function lerOrcamento(
     const it = (raw ?? {}) as Record<string, unknown>;
     const description = textoOpcional(it.description, 300);
     const quantity = Number(it.quantity);
-    const unit = Number(it.unitPriceCents);
+    const included = it.included === true;
+    const unit = included ? 0 : Number(it.unitPriceCents);
     const vazio = !description && !unit;
     if (vazio) continue; // linha em branco no editor
     if (!description) return { ok: false, error: `Item ${idx + 1}: falta a descrição.` };
@@ -172,6 +205,7 @@ export function lerOrcamento(
       quantity,
       unitPriceCents: unit,
       billing,
+      included,
     });
   }
   if (itens.length === 0) return { ok: false, error: "Adicione pelo menos um item." };
@@ -185,6 +219,7 @@ export function lerOrcamento(
       validUntil,
       discountType,
       discountValue,
+      vatRate,
       intro: textoOpcional(body.intro, 4000),
       paymentTerms: textoOpcional(body.paymentTerms, 4000),
       deliveryTerms: textoOpcional(body.deliveryTerms, 4000),

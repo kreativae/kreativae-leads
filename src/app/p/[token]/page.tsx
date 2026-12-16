@@ -56,6 +56,7 @@ export default async function OrcamentoPublico({ params }: Props) {
     items,
     client: c!,
     contactName: contact?.name ?? null,
+    contactPhone: contact?.phone || contact?.whatsapp || null,
     emissor: lerEmissor(await getSetting("issuer_profile")),
   };
 

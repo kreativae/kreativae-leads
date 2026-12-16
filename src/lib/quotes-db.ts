@@ -11,7 +11,7 @@ export function novoTokenPublico(): string {
 }
 
 function totaisDe(campos: CamposOrcamento, itens: ItemEntrada[]) {
-  const t = calcularTotais(itens, { type: campos.discountType, value: campos.discountValue });
+  const t = calcularTotais(itens, { type: campos.discountType, value: campos.discountValue }, campos.vatRate);
   return {
     totalOneTimeCents: t.totalOneTimeCents,
     totalMonthlyCents: t.totalMonthlyCents,

@@ -41,6 +41,7 @@ export async function emitirFatura(opts: {
   const t = calcularTotais(
     o.items.map((i) => ({ ...i, billing: i.billing as Billing })),
     { type: q.discountType as DiscountType, value: q.discountValue },
+    q.vatRate,
   );
   const total = t.totalOneTimeCents + t.totalMonthlyCents + t.totalYearlyCents;
 
@@ -52,6 +53,7 @@ export async function emitirFatura(opts: {
     validUntil: null,
     discountType: q.discountType,
     discountValue: q.discountValue,
+    vatRate: q.vatRate,
     intro: null,
     paymentTerms: q.paymentTerms,
     deliveryTerms: null,
@@ -66,6 +68,7 @@ export async function emitirFatura(opts: {
       quantity: i.quantity,
       unitPriceCents: i.unitPriceCents,
       billing: i.billing,
+      included: i.included,
     })),
     client: {
       name: c.name,
@@ -73,6 +76,8 @@ export async function emitirFatura(opts: {
       document: c.document,
       docType: c.docType,
       email: c.email,
+      phone: c.phone,
+      whatsapp: c.whatsapp,
       billingEmail: c.billingEmail,
       address: c.address,
       neighborhood: c.neighborhood,
@@ -82,6 +87,7 @@ export async function emitirFatura(opts: {
       country: c.country,
     },
     contactName: o.contact?.name ?? null,
+    contactPhone: o.contact?.phone || o.contact?.whatsapp || null,
     emissor,
   };
 
