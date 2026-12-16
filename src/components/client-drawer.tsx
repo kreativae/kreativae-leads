@@ -1,5 +1,6 @@
 "use client";
 
+import { ClienteGeral } from "@/components/client-geral";
 import { Portal, useConfirm } from "./ui/overlay";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -21,8 +22,6 @@ import {
   Trash2,
   User,
   X,
-  FileSignature,
-  FileText,
   CalendarPlus,
 } from "lucide-react";
 import { formatPhone } from "@/lib/phone";
@@ -698,42 +697,10 @@ export function ClientDrawer({
                 </Link>
               </section>
 
+              {/* Kreativ.ae - Digital Agency — Tudo deste cliente num lugar só. */}
               <section className="space-y-2">
-                <SectionTitle>Orçamentos</SectionTitle>
-                <div className="flex flex-wrap gap-2">
-                  <Link
-                    href={`/orcamentos/novo?cliente=${cliente.id}`}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-volt px-3.5 py-2 text-[12px] font-bold text-onvolt"
-                  >
-                    <FileText className="h-3.5 w-3.5" />
-                    Novo orçamento
-                  </Link>
-                  <Link
-                    href={`/orcamentos?cliente=${cliente.id}`}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.09] px-3.5 py-2 text-[12px] font-semibold text-zinc-300 hover:text-white"
-                  >
-                    Ver orçamentos
-                  </Link>
-                </div>
-              </section>
-
-              <section className="space-y-2">
-                <SectionTitle>Contratos</SectionTitle>
-                <div className="flex flex-wrap gap-2">
-                  <Link
-                    href={`/contratos?novo=1&cliente=${cliente.id}`}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.09] px-3.5 py-2 text-[12px] font-semibold text-zinc-300 hover:text-white"
-                  >
-                    <FileSignature className="h-3.5 w-3.5" />
-                    Novo contrato
-                  </Link>
-                  <Link
-                    href={`/contratos?cliente=${cliente.id}`}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.09] px-3.5 py-2 text-[12px] font-semibold text-zinc-300 hover:text-white"
-                  >
-                    Ver contratos
-                  </Link>
-                </div>
+                <SectionTitle>Geral</SectionTitle>
+                <ClienteGeral key={cliente.id} clientId={cliente.id} />
               </section>
 
               <section className="space-y-2">
