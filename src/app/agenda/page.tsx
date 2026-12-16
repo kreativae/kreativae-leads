@@ -22,6 +22,18 @@ const rotuloKind = (kind: string) => KINDS.find((k) => k.key === kind)?.label ??
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const hhmm = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+// Kreativ.ae - Digital Agency — Horário de Brasília e de Lisboa lado a lado.
+const FUSOS = [
+  { rotulo: "BSB", zona: "America/Sao_Paulo" },
+  { rotulo: "LIS", zona: "Europe/Lisbon" },
+] as const;
+const FMT_FUSO = Object.fromEntries(
+  FUSOS.map((f) => [f.zona, new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: f.zona })]),
+) as Record<string, Intl.DateTimeFormat>;
+const horaEm = (d: Date, zona: string) => FMT_FUSO[zona].format(d);
+/** "08:00 BSB · 11:00 LIS" */
+const nosDoisFusos = (d: Date) => FUSOS.map((f) => `${horaEm(d, f.zona)} ${f.rotulo}`).join(" · ");
+const COLUNAS = "grid-cols-[92px_repeat(7,minmax(0,1fr))]";
 const mesmoDia = (a: Date, b: Date) =>
   a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
@@ -171,8 +183,12 @@ function AgendaConteudo() {
         <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_300px]">
         <div className="overflow-hidden rounded-2xl border border-white/[0.07] bg-panel">
           {/* Kreativ.ae - Digital Agency — Mesmo espaço da barra de rolagem no topo e na grade: colunas alinhadas. */}
-          <div className="grid grid-cols-[52px_repeat(7,minmax(0,1fr))] overflow-y-hidden border-b border-[var(--agenda-borda)] [scrollbar-gutter:stable]">
-            <div />
+          <div className={`grid ${COLUNAS} overflow-y-hidden border-b border-[var(--agenda-borda)] [scrollbar-gutter:stable]`}>
+            <div className="grid grid-cols-2 items-end pb-2.5 pr-2 text-right text-[9.5px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
+              {FUSOS.map((f) => (
+                <span key={f.zona}>{f.rotulo}</span>
+              ))}
+            </div>
             {dias.map((d, i) => {
               const hoje = mesmoDia(d, agora);
               return (
@@ -186,13 +202,27 @@ function AgendaConteudo() {
             })}
           </div>
           <div ref={grade} className="relative max-h-[calc(100vh-280px)] min-h-[420px] overflow-y-auto [scrollbar-gutter:stable]">
-            <div className="grid grid-cols-[52px_repeat(7,minmax(0,1fr))]" style={{ height: 24 * HORA_PX }}>
+            <div className={`grid ${COLUNAS}`} style={{ height: 24 * HORA_PX }}>
               <div className="relative">
-                {Array.from({ length: 24 }, (_, h) => (
-                  <span key={h} className="absolute right-2 -translate-y-1/2 text-[10.5px] tabular-nums text-zinc-600" style={{ top: h * HORA_PX }}>
-                    {h === 0 ? "" : `${pad(h)}:00`}
-                  </span>
-                ))}
+                {Array.from({ length: 24 }, (_, h) => {
+                  if (h === 0) return null;
+                  // Cada linha é uma hora do seu relógio; mostra a mesma hora em Brasília e em Lisboa.
+                  const instante = new Date(dias[3]);
+                  instante.setHours(h, 0, 0, 0);
+                  return (
+                    <span
+                      key={h}
+                      className="absolute inset-x-0 grid -translate-y-1/2 grid-cols-2 pr-2 text-right text-[10.5px] tabular-nums"
+                      style={{ top: h * HORA_PX }}
+                    >
+                      {FUSOS.map((f, i) => (
+                        <span key={f.zona} className={i === 0 ? "text-zinc-500" : "text-zinc-600"}>
+                          {horaEm(instante, f.zona)}
+                        </span>
+                      ))}
+                    </span>
+                  );
+                })}
               </div>
               {dias.map((dia, i) => {
                 const fimDia = somarDias(dia, 1);
@@ -225,7 +255,7 @@ function AgendaConteudo() {
                           key={a.id}
                           type="button"
                           onClick={() => setAberto({ tipo: "existente", a })}
-                          title={`${hhmm(ini)}–${hhmm(fim)} · ${a.title}`}
+                          title={`${nosDoisFusos(ini)} · ${a.title}`}
                           className={`absolute overflow-hidden rounded-[9px] border-l-[3px] px-2 py-1.5 text-left text-[11.5px] leading-tight transition-[filter,transform] hover:-translate-y-px hover:brightness-125 ${corDe(a.kind)} ${a.status === "done" ? "opacity-55" : ""}`}
                           style={{
                             top: top + 1,
@@ -237,7 +267,7 @@ function AgendaConteudo() {
                           <p className={`truncate font-semibold ${a.status === "done" ? "line-through" : ""}`}>{a.title}</p>
                           {altura > 34 && (
                             <p className="truncate opacity-75">
-                              {hhmm(ini)}
+                              {FUSOS.map((f) => horaEm(ini, f.zona)).join(" · ")}
                               {a.clientName || a.leadName ? ` · ${a.clientName ?? a.leadName}` : ""}
                             </p>
                           )}
@@ -286,6 +316,7 @@ function ItemAgenda({ a, agora, abrir }: { a: Appointment; agora: Date; abrir: (
           {mesmoDia(ini, agora) ? "" : `${ini.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit" })} · `}
           {hhmm(ini)} – {hhmm(fim)}
         </span>
+        <span className="block font-mono text-[10.5px] text-zinc-600">{nosDoisFusos(ini)}</span>
         <span className="mt-0.5 block truncate text-[13.5px] font-semibold text-white">{a.title}</span>
         <span className="block truncate text-[12px] text-zinc-500">
           {[a.clientName ?? a.leadName, rotuloKind(a.kind)].filter(Boolean).join(" · ")}
@@ -406,6 +437,7 @@ function Lista({
                         {a.clientName || a.leadName ? ` · ${a.clientName ?? a.leadName}` : ""}
                         {a.status === "cancelled" ? " · cancelado" : a.status === "done" ? " · realizado" : ""}
                       </p>
+                      <p className="truncate font-mono text-[11px] text-zinc-600">{nosDoisFusos(ini)}</p>
                       {(a.meetingUrl || a.location) && (
                         <p className="mt-0.5 flex items-center gap-1 truncate text-[12px] text-zinc-500">
                           {a.meetingUrl ? <Video className="h-3 w-3" /> : <MapPin className="h-3 w-3" />}

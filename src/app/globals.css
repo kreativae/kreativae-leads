@@ -95,6 +95,10 @@ html.light {
   --color-amber-200: #92400e;
   --color-rose-200: #9f1239;
   --color-sky-700: #7dd3fc;
+  /* Kreativ.ae - Digital Agency — Texto dos blocos coloridos (agenda) legível no claro. */
+  --color-sky-100: #075985;
+  --color-violet-100: #5b21b6;
+  --color-amber-100: #92400e;
   --grid-c: rgb(15 16 12 / 0.045);
   --scrim: rgb(15 16 12 / 0.42);
   --shadow-float: 0 40px 100px -30px rgb(15 16 12 / 0.55), 0 0 0 1px rgb(15 16 12 / 0.06);

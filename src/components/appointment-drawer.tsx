@@ -386,6 +386,20 @@ export function AppointmentDrawer({
               .
             </p>
           )}
+          {/* Kreativ.ae - Digital Agency — O mesmo horário em Brasília e em Lisboa. */}
+          {fim && inicio && (
+            <p className="-mt-2 font-mono text-[11.5px] text-zinc-500">
+              {[
+                ["Brasília", "America/Sao_Paulo"],
+                ["Lisboa", "Europe/Lisbon"],
+              ]
+                .map(([nome, zona]) => {
+                  const f = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: zona });
+                  return `${nome} ${f.format(inicio)}–${f.format(fim)}`;
+                })
+                .join(" · ")}
+            </p>
+          )}
 
           <div className="grid gap-3 sm:grid-cols-2">
             <label>
