@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { garantirTabelasOrcamentos } from "@/lib/garantir-colunas";
 import { lerOrcamento, QUOTE_STATUSES } from "@/lib/quotes";
 import { criarOrcamento } from "@/lib/quotes-db";
+import { registrarProdutos } from "@/lib/quote-products";
 
 export const dynamic = "force-dynamic";
 
@@ -98,5 +99,6 @@ export async function POST(req: Request) {
   if (!cliente) return NextResponse.json({ ok: false, error: "Cliente não encontrado." }, { status: 404 });
 
   const quote = await criarOrcamento(lido.campos, lido.itens, auth.user.id);
+  await registrarProdutos(lido.itens);
   return NextResponse.json({ ok: true, quote });
 }

@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { garantirTabelasOrcamentos } from "@/lib/garantir-colunas";
 import { lerOrcamento } from "@/lib/quotes";
 import { carregarOrcamento, salvarOrcamento } from "@/lib/quotes-db";
+import { registrarProdutos } from "@/lib/quote-products";
 import { linkPublicoOrcamento } from "@/lib/public-url";
 
 export const dynamic = "force-dynamic";
@@ -55,6 +56,7 @@ export async function PUT(req: Request, ctx: Ctx) {
   if (!cliente) return NextResponse.json({ ok: false, error: "Cliente não encontrado." }, { status: 404 });
 
   const quote = await salvarOrcamento(id, lido.campos, lido.itens);
+  if (quote) await registrarProdutos(lido.itens);
   return NextResponse.json({ ok: true, quote });
 }
 

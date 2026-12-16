@@ -39,6 +39,21 @@ import {
 import { STATUS_UI } from "@/lib/quotes-ui";
 import { QuoteDocument, type QuoteDocData } from "@/components/quote-document";
 import { formatarIban, type Emissor } from "@/lib/emissor";
+import { formatPhone } from "@/lib/phone";
+
+/** Kreativ.ae - Digital Agency — Contato principal do cliente (ou a própria pessoa) e telefone. */
+async function contatoDoCliente(clientId: string): Promise<{ nome: string; telefone: string } | null> {
+  const d = await fetch(`/api/clients/${clientId}`, { cache: "no-store" })
+    .then((r) => r.json())
+    .catch(() => null);
+  if (!d?.ok) return null;
+  const c = d.client as { name: string; legalName: string | null; phone: string | null; whatsapp: string | null; country: string };
+  const p = (d.contacts as { name: string; phone: string | null; whatsapp: string | null }[] | undefined)?.[0];
+  const nome = p?.name || (c.legalName && c.legalName.trim() !== c.name.trim() ? c.name : "");
+  const bruto = p?.phone || p?.whatsapp || c.phone || c.whatsapp || "";
+  const telefone = bruto ? (formatPhone(bruto, c.country) ?? bruto) : "";
+  return { nome, telefone };
+}
 
 interface ClienteOpt {
   id: string;
@@ -80,6 +95,14 @@ interface Form {
   deliveryTerms: string;
   notes: string;
   items: LinhaItem[];
+}
+interface Produto {
+  id: string;
+  description: string;
+  details: string | null;
+  unitPriceCents: number;
+  billing: Billing;
+  included: boolean;
 }
 interface Meta {
   id: string;
@@ -159,6 +182,17 @@ function Editor({ id }: { id: string }) {
   const [previa, setPrevia] = useState(false);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [emailPara, setEmailPara] = useState<string | null>(null);
+  // Kreativ.ae - Digital Agency — Produtos prontos (aprende com cada orçamento salvo).
+  const [produtos, setProdutos] = useState<Produto[]>([]);
+  const carregarProdutos = useCallback(() => {
+    fetch("/api/quote-products", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d: { products?: Produto[] }) => setProdutos(d.products ?? []))
+      .catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    carregarProdutos();
+  }, [carregarProdutos]);
 
   useEffect(() => {
     fetch("/api/settings/issuer", { cache: "no-store" })
@@ -230,6 +264,16 @@ function Editor({ id }: { id: string }) {
       contactPhone: d.contact?.phone || d.contact?.whatsapp || null,
     });
     setSujo(false);
+    // Orçamento antigo sem contato preenchido: traz o do cliente (salva no próximo "Salvar").
+    if (!q.contactName && !q.contactPhone)
+      contatoDoCliente(q.clientId).then((ct) => {
+        if (!ct) return;
+        setF((p) =>
+          p && p.clientId === q.clientId && !p.contactName && !p.contactPhone
+            ? { ...p, contactName: ct.nome, contactPhone: ct.telefone }
+            : p,
+        );
+      });
   }, [id, novo]);
 
   useEffect(() => {
@@ -335,6 +379,7 @@ function Editor({ id }: { id: string }) {
         return null;
       }
       setSujo(false);
+      carregarProdutos();
       if (novo) {
         router.replace(`/orcamentos/${d.quote.id}`);
         return d.quote.id;
@@ -566,9 +611,22 @@ function Editor({ id }: { id: string }) {
                   <select
                     value={f.clientId}
                     onChange={(e) => {
-                      set("clientId", e.target.value);
-                      const c = clientes.find((x) => x.id === e.target.value);
+                      const novoId = e.target.value;
+                      set("clientId", novoId);
+                      const c = clientes.find((x) => x.id === novoId);
                       if (c && novo) set("currency", c.country === "PT" ? "EUR" : "BRL");
+                      // Traz o contato e o telefone do cliente; dá para editar depois.
+                      set("contactName", "");
+                      set("contactPhone", "");
+                      if (novoId)
+                        contatoDoCliente(novoId).then((ct) => {
+                          if (!ct) return;
+                          setF((p) =>
+                            p && p.clientId === novoId
+                              ? { ...p, contactName: p.contactName || ct.nome, contactPhone: p.contactPhone || ct.telefone }
+                              : p,
+                          );
+                        });
                     }}
                     className={`${inputCls} mt-1.5`}
                   >
@@ -759,6 +817,68 @@ function Editor({ id }: { id: string }) {
                   <Plus className="h-3.5 w-3.5" />
                   Adicionar item
                 </button>
+                {produtos.length > 0 && (
+                  <div className="mt-4">
+                    <p className={labelCls}>Produtos prontos</p>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {produtos.map((p) => (
+                        <span
+                          key={p.id}
+                          className="group inline-flex items-center rounded-full border border-white/10 text-[12px] font-semibold text-zinc-300 hover:border-volt/40"
+                        >
+                          <button
+                            type="button"
+                            title={p.details ?? undefined}
+                            onClick={() => {
+                              const linha = novaLinha({
+                                description: p.description,
+                                details: p.details ?? "",
+                                price: p.included || !p.unitPriceCents ? "" : centavosParaTexto(p.unitPriceCents),
+                                billing: p.billing,
+                                included: p.included,
+                              });
+                              // Troca a linha vazia do começo, senão acrescenta no fim.
+                              setF((s) => {
+                                if (!s) return s;
+                                const vazias = s.items.filter((i) => !i.description.trim() && !i.price.trim());
+                                const base = s.items.length === 1 && vazias.length === 1 ? [] : s.items;
+                                return { ...s, items: [...base, linha] };
+                              });
+                              setSujo(true);
+                            }}
+                            className="inline-flex items-center gap-1 py-1 pl-3 pr-1.5 hover:text-volt"
+                          >
+                            <Plus className="h-3 w-3" />
+                            {p.description}
+                            {p.included && <span className="font-normal text-zinc-500"> · incluso</span>}
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Tirar ${p.description} dos produtos prontos`}
+                            onClick={async () => {
+                              if (
+                                !(await confirmar({
+                                  title: "Tirar dos produtos prontos?",
+                                  body: `"${p.description}" sai da lista. Os orçamentos que já usam continuam iguais, e ele volta se você usar de novo.`,
+                                  confirmLabel: "Tirar",
+                                }))
+                              )
+                                return;
+                              await fetch(`/api/quote-products/${p.id}`, { method: "DELETE" }).catch(() => undefined);
+                              carregarProdutos();
+                            }}
+                            className="rounded-full p-1 pr-2 text-zinc-600 hover:text-red-300"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                    <span className="mt-1 block text-[11.5px] text-zinc-500">
+                      Cada item que você salva num orçamento entra aqui, com o último valor usado.
+                    </span>
+                  </div>
+                )}
               </section>
 
               <section className="grid gap-4 rounded-2xl border border-white/[0.07] bg-panel p-5 sm:grid-cols-2">

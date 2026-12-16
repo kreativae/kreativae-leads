@@ -504,6 +504,29 @@ export const quoteItems = pgTable("quote_items", {
 });
 
 /**
+ * Kreativ.ae - Digital Agency — Produtos prontos para os orçamentos. Cada item
+ * salvo num orçamento entra (ou atualiza) aqui, pela descrição, para ser
+ * reaproveitado nos próximos.
+ */
+export const quoteProducts = pgTable(
+  "quote_products",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    // Descrição em minúsculas, sem espaços duplos: uma linha por produto.
+    key: text("key").notNull(),
+    description: text("description").notNull(),
+    details: text("details"),
+    unitPriceCents: integer("unit_price_cents").notNull().default(0),
+    billing: text("billing").notNull().default("one_time"),
+    included: boolean("included").notNull().default(false),
+    uses: integer("uses").notNull().default(0),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("quote_products_key_key").on(t.key)],
+);
+
+/**
  * Agenda interna: reuniões, ligações, visitas, entregas. Pode estar ligada a
  * um cliente, a um lead (prospecção) e/ou a um orçamento. Horários em
  * timestamptz; o fuso de exibição pro contato sai do país do cliente/lead.

@@ -191,7 +191,11 @@ export function QuoteDocument({ q, fatura }: { q: QuoteDocData; fatura?: FaturaD
   // Orçamento: como no modelo — razão social, contato e telefone. Fatura: dados
   // fiscais completos (morada e NIF são obrigatórios numa fatura).
   const linhasCliente = !fatura
-    ? [q.contactName, contato].filter((l): l is string => !!l && !!l.trim())
+    ? [
+        q.contactName ||
+          (q.client.legalName && q.client.legalName.trim() !== q.client.name.trim() ? q.client.name : null),
+        contato,
+      ].filter((l): l is string => !!l && !!l.trim())
     : [
     q.contactName,
     q.client.legalName && q.client.legalName !== q.client.name ? q.client.name : null,
