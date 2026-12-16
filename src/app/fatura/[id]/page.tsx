@@ -9,6 +9,7 @@ import { QuoteDocument, type QuoteDocData } from "@/components/quote-document";
 import { useConfirm, useToast } from "@/components/ui/overlay";
 import { AjusteImpressao } from "@/components/ajuste-impressao";
 import { baixarPdfDaFolha } from "@/lib/pdf-documento";
+import { CorPdf, useCorPdf } from "@/components/cor-pdf";
 
 interface Fatura {
   id: string;
@@ -42,6 +43,7 @@ export default function FaturaPage({ params }: { params: Promise<{ id: string }>
   }, [id]);
 
   const [gerando, setGerando] = useState<string | null>(null);
+  const [pb, setPb] = useCorPdf();
 
   /**
    * Cada via vira um PDF próprio, baixado direto (sem janela de impressão):
@@ -56,7 +58,7 @@ export default function FaturaPage({ params }: { params: Promise<{ id: string }>
         flushSync(() => setVia(v));
         const el = folha();
         if (!el) throw new Error("Documento não encontrado.");
-        await baixarPdfDaFolha(el, `Fatura ${f.code} - ${NOME_VIA[v]}`);
+        await baixarPdfDaFolha(el, `Fatura ${f.code} - ${NOME_VIA[v]}`, { pb });
         // Pequena pausa entre os dois arquivos: alguns navegadores barram downloads seguidos.
         if (vias.length > 1) await new Promise((r) => setTimeout(r, 600));
       }
@@ -129,7 +131,8 @@ export default function FaturaPage({ params }: { params: Promise<{ id: string }>
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <CorPdf pb={pb} onChange={setPb} />
             <button type="button" disabled={!!gerando} onClick={() => baixar(["original"])} className={`${btn} border border-[#ffffff38] hover:bg-[#ffffff14] text-white`}>
               Original
             </button>
@@ -143,7 +146,7 @@ export default function FaturaPage({ params }: { params: Promise<{ id: string }>
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[12.5px] text-[#4a4e57]">
-          <p>Cada via baixa como um PDF próprio: A4, uma página, preto e branco.</p>
+          <p>Cada via baixa como um PDF próprio: A4, uma página, em azul ou preto e branco.</p>
           <div className="flex flex-wrap gap-2">
             {f.quoteId && (
               <Link href={`/orcamentos/${f.quoteId}`} className="rounded-full border border-black/10 px-3 py-1.5 font-semibold hover:bg-white">

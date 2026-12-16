@@ -1,5 +1,5 @@
 /* Kreativ.ae - Digital Agency — Salva a folha do orçamento / fatura como PDF
-   (A4, uma página, preto e branco), sem passar pela janela de impressão.
+   (A4, uma página; colorido como o modelo ou em preto e branco), sem passar pela janela de impressão.
    As bibliotecas só carregam no clique. Só roda no navegador. */
 import { A4_ALTURA_PX, A4_LARGURA_PX } from "@/components/ajuste-impressao";
 
@@ -21,7 +21,11 @@ function forcarLayoutDeComputador(raiz: HTMLElement) {
   });
 }
 
-export async function baixarPdfDaFolha(folha: HTMLElement, nome: string): Promise<void> {
+export async function baixarPdfDaFolha(
+  folha: HTMLElement,
+  nome: string,
+  { pb = false }: { pb?: boolean } = {},
+): Promise<void> {
   const [{ toJpeg }, { jsPDF }] = await Promise.all([import("html-to-image"), import("jspdf")]);
 
   // Cópia fora da tela, na largura do papel e com a margem de impressão.
@@ -38,9 +42,9 @@ export async function baixarPdfDaFolha(folha: HTMLElement, nome: string): Promis
     borderRadius: "0",
     boxShadow: "none",
     padding: "0",
-    filter: "grayscale(1)",
+    filter: pb ? "grayscale(1)" : "none",
   });
-  copia.style.setProperty("--doc-acento", "#111111");
+  if (pb) copia.style.setProperty("--doc-acento", "#111111");
   caixa.appendChild(copia);
   document.body.appendChild(caixa);
 

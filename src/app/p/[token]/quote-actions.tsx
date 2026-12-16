@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Download, Loader2, X } from "lucide-react";
 import { baixarPdfDaFolha } from "@/lib/pdf-documento";
+import { CorPdf, useCorPdf } from "@/components/cor-pdf";
 
 /** Barra do cliente: baixar PDF e aprovar/recusar (com nome). */
 export function QuoteActions({
@@ -27,6 +28,7 @@ export function QuoteActions({
   const [nome, setNome] = useState(nomeSugerido);
   const [nota, setNota] = useState("");
   const [gerandoPdf, setGerandoPdf] = useState(false);
+  const [pb, setPb] = useCorPdf();
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const aberto = status === "sent";
@@ -70,7 +72,8 @@ export function QuoteActions({
                 ? "A validade passou — fale com a gente para atualizar os valores."
                 : `Confira os detalhes e responda por aqui.`}
         </p>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <CorPdf pb={pb} onChange={setPb} />
           <button
             type="button"
             disabled={gerandoPdf}
@@ -79,7 +82,7 @@ export function QuoteActions({
               if (!el) return;
               setGerandoPdf(true);
               try {
-                await baixarPdfDaFolha(el, nomeArquivo);
+                await baixarPdfDaFolha(el, nomeArquivo, { pb });
               } catch {
                 window.print(); // sem o gerador, cai na impressão do navegador
               } finally {
