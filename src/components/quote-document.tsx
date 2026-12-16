@@ -20,7 +20,7 @@ import {
 /**
  * Kreativ.ae - Digital Agency — Layout no modelo que a empresa já usa: logo e
  * número no topo, faixa de destaque com Detalhes / Valor unitário / Qtd / Total,
- * caixa do total, destinatário, termos e o rodapé com o responsável.
+ * caixa do total, destinatário e termos (sem rodapé).
  *
  * O orçamento como o cliente vê — mesma folha na página pública, na
  * pré-visualização interna e no PDF (impressão do navegador). Cores fixas
@@ -273,9 +273,6 @@ export function QuoteDocument({
         contato,
       ].filter((l): l is string => !!l && !!l.trim());
 
-  const responsavel =
-    emissor?.responsavel?.trim() || emissor?.nome?.trim() || "";
-  const tel = emissor?.telefone?.trim() || "";
   const mail = emissor?.email?.trim() || "";
 
   return (
@@ -327,6 +324,16 @@ export function QuoteDocument({
         <span className="doc-col-total">Total</span>
       </div>
 
+      {/* Kreativ.ae - Digital Agency — Na fatura, itens e subtotal ocupam no mínimo o
+          espaço do modelo: com 1 ou 2 itens a caixa do total fica a 568px do topo;
+          com mais itens, ela desce junto, sempre a 40px do último. */}
+      <div
+        className={
+          fatura
+            ? `flex flex-col ${t.discountCents > 0 || t.vatRate > 0 ? "sm:min-h-[251px]" : "sm:min-h-[223px]"}`
+            : ""
+        }
+      >
       {/* Itens: 41,6px depois da faixa, um a cada 43px */}
       <div className="space-y-[14px] px-[var(--doc-px)] pt-8 sm:space-y-[12.75px] sm:pt-[41.6px]">
         {q.items.map((i, idx) => {
@@ -371,7 +378,11 @@ export function QuoteDocument({
 
       {/* Subtotal, desconto e IVA, quando houver */}
       {(t.discountCents > 0 || t.vatRate > 0) && (
-        <dl className="doc-evitar-quebra ml-auto mt-12 w-full max-w-[351px] space-y-0.5 pl-8 pr-[var(--doc-px)] text-[length:var(--f-txt)] leading-[1.5] sm:mt-[44px]">
+        <dl
+          className={`doc-evitar-quebra ml-auto w-full max-w-[351px] space-y-0.5 pl-8 pr-[var(--doc-px)] text-[length:var(--f-txt)] leading-[1.5] ${
+            fatura ? "mt-auto pt-12 sm:pt-[32px]" : "mt-12 sm:mt-[44px]"
+          }`}
+        >
           <div className="flex justify-between gap-4">
             <dt>Subtotal</dt>
             <dd className="tabular-nums">{moeda(t.subtotalOneTimeCents)}</dd>
@@ -394,13 +405,16 @@ export function QuoteDocument({
           )}
         </dl>
       )}
+      </div>
 
       {/* Caixa do total: 351 × 94px, encostada na borda direita */}
       <div
         className={`doc-evitar-quebra ml-auto w-full bg-[var(--doc-acento)] pb-[10px] pl-8 pr-[var(--doc-px)] pt-[22px] text-right text-white sm:min-h-[94px] sm:w-[351px] sm:pt-[25.6px] ${
           t.discountCents > 0 || t.vatRate > 0
             ? "mt-3 sm:mt-[12px]"
-            : "mt-14 sm:mt-[92.8px]"
+            : fatura
+              ? "mt-14 sm:mt-[40px]"
+              : "mt-14 sm:mt-[92.8px]"
         }`}
       >
         <p className="text-[length:var(--f-total)] font-semibold leading-[1.25] tabular-nums">
@@ -423,8 +437,11 @@ export function QuoteDocument({
         </p>
       </div>
 
+      {/* Kreativ.ae - Digital Agency — Destinatário, pagamento e observações. Na fatura
+          o bloco fica preso ao pé da folha (62px da borda), como no modelo. */}
+      <div className={`pb-10 ${fatura ? "pt-10 sm:mt-auto sm:pb-[62px]" : "sm:pb-[53px]"}`}>
       {/* Destinatário (e, na fatura, quem emite): 25px depois da caixa, linhas de 16px */}
-      <section className="grid gap-x-10 gap-y-5 pl-[calc(var(--doc-px)-7px)] pr-[var(--doc-px)] pt-6 text-[length:var(--f-txt)] leading-[16px] sm:grid-cols-2 sm:pt-[22px]">
+      <section className={`grid gap-x-10 gap-y-5 pl-[calc(var(--doc-px)-7px)] pr-[var(--doc-px)] text-[length:var(--f-txt)] leading-[16px] sm:grid-cols-2 ${fatura ? "" : "pt-6 sm:pt-[22px]"}`}>
         <div className="doc-evitar-quebra">
           <p className={ROTULO}>Destinatário:</p>
           <p className="font-semibold uppercase text-[#3c3c3b]">
@@ -449,6 +466,7 @@ export function QuoteDocument({
               .map((l, k) => (
                 <p key={k}>{l}</p>
               ))}
+            {mail && <p>{mail}</p>}
             {emissor.documento && <p>{emissor.documento}</p>}
           </div>
         )}
@@ -511,31 +529,7 @@ export function QuoteDocument({
           </p>
         )}
 
-      {/* Rodapé no pé da folha: Responsável · T · E */}
-      <footer className="mt-auto grid gap-y-1 pb-10 pl-[calc(var(--doc-px)-3px)] pr-[var(--doc-px)] pt-10 text-[length:var(--f-txt)] uppercase leading-[1.25] sm:grid-cols-[207.4px_138.3px_auto] sm:pb-[53px] sm:pt-[36px]">
-        <p>
-          {responsavel && (
-            <>
-              <strong className="font-semibold">Responsável:</strong>{" "}
-              {responsavel}
-            </>
-          )}
-        </p>
-        <p>
-          {tel && (
-            <>
-              <strong className="font-semibold">T:</strong> {tel}
-            </>
-          )}
-        </p>
-        <p>
-          {mail && (
-            <>
-              <strong className="font-semibold">E:</strong> {mail}
-            </>
-          )}
-        </p>
-      </footer>
+      </div>
     </article>
   );
 }
