@@ -1,7 +1,7 @@
 "use client";
 
 import { useConfirm } from "@/components/ui/overlay";
-import { use, useCallback, useEffect, useMemo, useState } from "react";
+import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { upload } from "@vercel/blob/client";
@@ -9,15 +9,16 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertTriangle,
   ArrowLeft,
+  ArrowRight,
   Ban,
   Check,
   Copy,
+  Download,
   ExternalLink,
   FileCheck2,
   Loader2,
   Mail,
   MessageCircle,
-  Pencil,
   RotateCcw,
   Save,
   Trash2,
@@ -27,15 +28,20 @@ import {
 } from "lucide-react";
 import {
   CAMPOS,
+  camposUsados,
   numeroContrato,
   preencher,
   problemas as listarProblemas,
+  trilha,
   type CampoContrato,
   type Variaveis,
 } from "@/lib/contracts";
 import { formatarMoeda, lerValorEmCentavos, numeroOrcamento } from "@/lib/quotes";
 import { CONTRACT_STATUS_UI } from "@/lib/contracts-ui";
 import { ContractDocument } from "@/components/contract-document";
+import { EditorContrato } from "@/components/contract-editor";
+import { horarioTrilha, TrilhaDocumento } from "@/components/contract-trail";
+import { baixarPdfPaginado } from "@/lib/pdf-paginado";
 
 interface Contrato {
   id: string;
@@ -52,6 +58,7 @@ interface Contrato {
   acceptedName: string | null;
   acceptedDocument: string | null;
   acceptedIp: string | null;
+  acceptedUserAgent: string | null;
   acceptedHash: string | null;
   acceptedText: string | null;
   signedAt: string | null;
@@ -72,13 +79,16 @@ const inputCls =
   "w-full rounded-xl border border-white/[0.09] bg-ink px-3 py-2.5 text-[13.5px] text-zinc-100 outline-none transition-colors placeholder:text-zinc-600 focus:border-volt/50 disabled:opacity-60";
 const labelCls = "block text-[11.5px] font-semibold uppercase tracking-[0.14em] text-zinc-500";
 const GRUPOS = ["Partes", "Objeto", "Prazos", "Valores", "Assinatura"] as const;
-const ETAPAS = ["Rascunho", "Enviado", "Aceite", "gov.br"] as const;
+/* Kreativ.ae - Digital Agency — O contrato em três passos. */
+type Passo = 1 | 2 | 3;
+const PASSOS = [
+  { n: 1, nome: "Campos", dica: "Partes, prazos e valores" },
+  { n: 2, nome: "Contrato", dica: "Ler e ajustar cláusulas" },
+  { n: 3, nome: "Enviar", dica: "Aceite, PDF e auditoria" },
+] as const;
 
-function quando(d: string | null) {
-  return d
-    ? new Date(d).toLocaleString("pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
-    : null;
-}
+/** Campos que só entram no texto pelas parcelas calculadas. */
+const DAS_PARCELAS = ["valor_total", "pct_assinatura", "pct_layout", "pct_entrega"];
 
 function centavosParaTexto(v: string): string {
   const n = Number(v);
@@ -90,11 +100,14 @@ function Campo({
   valor,
   onChange,
   disabled,
+  fora,
 }: {
   campo: CampoContrato;
   valor: string;
   onChange: (v: string) => void;
   disabled: boolean;
+  /** O texto deste contrato não usa mais o campo. */
+  fora: boolean;
 }) {
   // Dinheiro: edita como "5.200,00", grava em centavos ao sair do campo.
   const [texto, setTexto] = useState(() => centavosParaTexto(valor));
@@ -104,7 +117,7 @@ function Campo({
 
   const larguraCurta = campo.tipo === "inteiro" || campo.tipo === "percentual";
   return (
-    <label className={`${labelCls} ${larguraCurta ? "" : "col-span-2"}`}>
+    <label className={`${labelCls} ${larguraCurta ? "" : campo.tipo === "textoLongo" ? "col-span-2 md:col-span-4" : "col-span-2"}`}>
       {campo.label}
       {campo.tipo === "textoLongo" ? (
         <textarea
@@ -139,7 +152,12 @@ function Campo({
           className={`${inputCls} mt-1.5 normal-case tracking-normal`}
         />
       )}
-      {campo.ajuda && <span className="mt-1 block text-[11px] normal-case tracking-normal text-zinc-600">{campo.ajuda}</span>}
+      {fora && (
+        <span className="mt-1 block text-[11.5px] font-normal normal-case tracking-normal text-zinc-500">
+          Fora do texto deste contrato: mudar aqui não altera nada.
+        </span>
+      )}
+      {campo.ajuda && !fora && <span className="mt-1 block text-[11px] normal-case tracking-normal text-zinc-600">{campo.ajuda}</span>}
     </label>
   );
 }
@@ -154,8 +172,10 @@ export default function ContratoPage({ params }: { params: Promise<{ id: string 
   const [vars, setVars] = useState<Variaveis>({});
   const [corpo, setCorpo] = useState("");
   const [sujo, setSujo] = useState(false);
-  const [editarTexto, setEditarTexto] = useState(false);
-  const [aba, setAba] = useState<"campos" | "previa">("campos");
+  const [passo, setPasso] = useState<Passo | null>(null);
+  const [geradoEm, setGeradoEm] = useState("");
+  const folhaRef = useRef<HTMLDivElement>(null);
+  const trilhaRef = useRef<HTMLDivElement>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [aviso, setAviso] = useState<{ tipo: "ok" | "erro"; texto: string } | null>(null);
   const [emailPara, setEmailPara] = useState<string | null>(null);
@@ -173,6 +193,11 @@ export default function ContratoPage({ params }: { params: Promise<{ id: string 
     setVars(d.contract.variables);
     setCorpo(d.contract.body);
     setSujo(false);
+    // Rascunho começa nos campos; o que já saiu abre no acompanhamento.
+    const pedido = Number(new URLSearchParams(window.location.search).get("passo"));
+    setPasso(
+      (atual) => atual ?? (pedido === 1 || pedido === 2 || pedido === 3 ? pedido : d.contract.status === "draft" ? 1 : 3),
+    );
   }, [id]);
 
   useEffect(() => {
@@ -197,20 +222,31 @@ export default function ContratoPage({ params }: { params: Promise<{ id: string 
     [k, corpo, vars, moeda],
   );
   const pendencias = useMemo(() => (editavel ? listarProblemas(vars, corpo) : []), [editavel, vars, corpo]);
+  const emUso = useMemo(() => {
+    const usados = camposUsados(corpo);
+    if ([...usados].some((u) => u.startsWith("parcela_"))) DAS_PARCELAS.forEach((u) => usados.add(u));
+    return usados;
+  }, [corpo]);
+  // Vazio ou com um dado do cadastro ainda marcado como faltando (⟦NIF⟧).
+  const vazio = useCallback(
+    (f: CampoContrato) => {
+      const v = (vars[f.key] ?? "").trim();
+      return emUso.has(f.key) && (!v || v.includes("⟦"));
+    },
+    [emUso, vars],
+  );
   const progresso = useMemo(() => {
-    const total = CAMPOS.length;
-    const feitos = CAMPOS.filter((f) => (vars[f.key] ?? "").trim()).length;
-    return { total, feitos };
-  }, [vars]);
-  const etapaAtual = !k ? 0 : k.status === "signed" ? 3 : k.status === "accepted" ? 2 : k.status === "sent" ? 1 : 0;
+    const usados = CAMPOS.filter((f) => emUso.has(f.key));
+    return { total: usados.length, feitos: usados.filter((f) => !vazio(f)).length };
+  }, [emUso, vazio]);
 
   // Abre por padrão os grupos com campo vazio (ou o primeiro, se tudo pronto).
   const [gruposEscolhidos, setGruposEscolhidos] = useState<Set<string> | null>(null);
   const gruposAbertos = useMemo(() => {
     if (gruposEscolhidos) return gruposEscolhidos;
-    const comFalta = GRUPOS.filter((g) => CAMPOS.some((f) => f.grupo === g && !(vars[f.key] ?? "").trim()));
+    const comFalta = GRUPOS.filter((g) => CAMPOS.some((f) => f.grupo === g && vazio(f)));
     return new Set<string>(comFalta.length ? comFalta : [GRUPOS[0]]);
-  }, [gruposEscolhidos, vars]);
+  }, [gruposEscolhidos, vazio]);
   function alternarGrupo(g: string) {
     const novo = new Set(gruposAbertos);
     if (novo.has(g)) novo.delete(g);
@@ -243,6 +279,42 @@ export default function ContratoPage({ params }: { params: Promise<{ id: string 
       setSujo(false);
       if (!silencioso) setAviso({ tipo: "ok", texto: "Salvo." });
       return true;
+    } finally {
+      setOcupado(null);
+    }
+  }
+
+  /** Troca de passo sempre com o contrato salvo. */
+  async function irPara(n: Passo) {
+    if (n === passo) return;
+    if (sujo && editavel && !(await salvar(true))) return;
+    setAviso(null);
+    setPasso(n);
+    const url = new URL(window.location.href);
+    url.searchParams.set("passo", String(n));
+    window.history.replaceState(window.history.state, "", url);
+    window.scrollTo({ top: 0 });
+  }
+
+  async function baixar(qual: "contrato" | "trilha") {
+    if (!k) return;
+    setOcupado(`pdf-${qual}`);
+    setAviso(null);
+    try {
+      if (qual === "trilha") {
+        setGeradoEm(new Date().toISOString());
+        await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+      }
+      const folha = (qual === "contrato" ? folhaRef : trilhaRef).current?.querySelector<HTMLElement>(".doc-folha");
+      if (!folha) throw new Error("folha");
+      const numero = numeroContrato(k.number);
+      await baixarPdfPaginado(
+        folha,
+        qual === "contrato" ? `${numero} ${k.title}` : `${numero} Trilha de auditoria`,
+        qual === "contrato" ? numero : `${numero} · Trilha de auditoria`,
+      );
+    } catch {
+      setAviso({ tipo: "erro", texto: "Não foi possível gerar o PDF. Tente de novo." });
     } finally {
       setOcupado(null);
     }
@@ -339,7 +411,7 @@ export default function ContratoPage({ params }: { params: Promise<{ id: string 
         </Link>
       </div>
     );
-  if (!dados || !k)
+  if (!dados || !k || !passo)
     return (
       <div className="flex justify-center py-20">
         <Loader2 className="h-5 w-5 animate-spin text-volt" />
@@ -373,7 +445,7 @@ export default function ContratoPage({ params }: { params: Promise<{ id: string 
             }}
             disabled={!editavel}
             aria-label="Título do contrato"
-            className="mt-1 w-full bg-transparent font-display text-2xl font-bold tracking-tight text-white outline-none disabled:opacity-100 md:text-3xl"
+            className="mt-1 w-full bg-transparent font-display !text-[26px] font-semibold leading-[1.1] tracking-[-0.02em] text-white outline-none disabled:opacity-100 md:!text-[34px]"
           />
           <p className="mt-1 text-[13px] text-zinc-500">
             {c?.name}
@@ -392,7 +464,7 @@ export default function ContratoPage({ params }: { params: Promise<{ id: string 
             type="button"
             onClick={() => salvar()}
             disabled={!sujo || !!ocupado}
-            className="inline-flex items-center gap-2 rounded-full bg-volt px-4 py-2.5 text-[12.5px] font-bold text-onvolt disabled:opacity-40"
+            className="kr-btn kr-btn-sec"
           >
             {ocupado === "salvar" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
             Salvar
@@ -413,43 +485,49 @@ export default function ContratoPage({ params }: { params: Promise<{ id: string 
         </div>
       )}
 
-      <div className="flex rounded-full border border-white/[0.09] p-0.5 text-[12px] font-semibold lg:hidden">
-        {(["campos", "previa"] as const).map((a) => (
-          <button
-            key={a}
-            type="button"
-            onClick={() => setAba(a)}
-            className={`flex-1 rounded-full py-2 ${aba === a ? "bg-volt text-onvolt" : "text-zinc-400"}`}
-          >
-            {a === "campos" ? "Campos e envio" : "Prévia"}
-          </button>
-        ))}
-      </div>
+      <nav aria-label="Passos do contrato" className="grid grid-cols-3 overflow-hidden rounded-2xl border border-white/[0.07] bg-panel">
+        {PASSOS.map((p) => {
+          const atual = p.n === passo;
+          const pronto = p.n === 1 ? pendencias.length === 0 : p.n === 2 ? k.status !== "draft" : k.status === "accepted" || k.status === "signed";
+          return (
+            <button
+              key={p.n}
+              type="button"
+              onClick={() => irPara(p.n)}
+              disabled={!!ocupado}
+              aria-current={atual ? "step" : undefined}
+              className={`relative flex items-center gap-2 border-l border-white/[0.07] px-3 py-3.5 text-left first:border-l-0 sm:gap-3 sm:px-5 ${atual ? "" : "hover:bg-white/[0.02]"}`}
+            >
+              <span
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12.5px] font-semibold ${
+                  atual ? "bg-volt text-onvolt" : pronto ? "bg-emerald-400/15 text-emerald-300" : "bg-white/[0.07] text-zinc-400"
+                }`}
+              >
+                {pronto && !atual ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : p.n}
+              </span>
+              <span className="min-w-0">
+                <span className={`block text-[13.5px] font-semibold ${atual ? "text-white" : "text-zinc-400"}`}>{p.nome}</span>
+                <span className="hidden text-[12px] text-zinc-500 md:block">{p.dica}</span>
+              </span>
+              {atual && <motion.span layoutId="passo-contrato" className="absolute inset-x-0 bottom-0 h-[3px] bg-volt" />}
+            </button>
+          );
+        })}
+      </nav>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)_280px]">
-        <div className={`space-y-3 lg:col-start-1 lg:row-start-1 ${aba === "previa" ? "hidden lg:block" : ""}`}>
-          {pendencias.length > 0 && (
-            <section className="rounded-2xl border border-amber-400/25 bg-amber-400/[0.05] p-4 text-[12.5px] text-amber-200">
-              <p className="mb-1.5 flex items-center gap-1.5 font-semibold">
-                <AlertTriangle className="h-3.5 w-3.5" /> Antes de enviar
-              </p>
-              <ul className="list-disc space-y-0.5 pl-5">
-                {pendencias.map((p) => (
-                  <li key={p}>{p}</li>
-                ))}
-              </ul>
-              {pendencias.some((p) => /faltando/.test(p)) && c && (
-                <p className="mt-2 text-amber-200/70">
-                  Complete o{" "}
-                  <Link href={`/clientes?cliente=${c.id}`} className="underline">
-                    cadastro do cliente
-                  </Link>{" "}
-                  ou escreva direto na qualificação.
-                </p>
-              )}
-            </section>
-          )}
+      {k.status === "sent" && passo !== 3 && (
+        <p className="text-[12.5px] text-amber-300">
+          Este contrato já foi enviado. O que você salvar aqui aparece na hora no link do cliente.
+        </p>
+      )}
+      {!editavel && passo !== 3 && (
+        <p className="text-[12.5px] text-zinc-400">
+          {k.status === "cancelled" ? "Contrato cancelado: só leitura." : "O texto foi travado no aceite. Para mudar uma cláusula, cancele e gere um novo contrato."}
+        </p>
+      )}
 
+      {passo === 1 && (
+        <div className="mx-auto max-w-[920px] space-y-3">
           <section className="overflow-hidden rounded-2xl border border-white/[0.07] bg-panel">
             <div className="p-5">
               <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-zinc-500">Campos do contrato</p>
@@ -463,12 +541,12 @@ export default function ContratoPage({ params }: { params: Promise<{ id: string 
               </div>
               <p className="mt-2 text-[12px] text-zinc-500">
                 {progresso.feitos} de {progresso.total} preenchidos
-                {progresso.feitos < progresso.total ? "" : " · tudo pronto"}
+                
               </p>
             </div>
             {GRUPOS.map((g) => {
               const campos = CAMPOS.filter((f) => f.grupo === g);
-              const faltam = campos.filter((f) => !(vars[f.key] ?? "").trim()).length;
+              const faltam = campos.filter(vazio).length;
               const aberto = gruposAbertos.has(g);
               return (
                 <div key={g} className="border-t border-white/[0.06]">
@@ -532,7 +610,7 @@ export default function ContratoPage({ params }: { params: Promise<{ id: string 
                             <span className="text-[11.5px] text-zinc-500">Muda os valores e o valor por extenso no texto.</span>
                           </div>
                         )}
-                        <div className="grid grid-cols-2 gap-3 px-5 pb-5">
+                        <div className="grid grid-cols-2 gap-x-3 gap-y-4 px-5 pb-5 md:grid-cols-4">
                           {campos.map((f) => (
                             <Campo
                               key={f.key}
@@ -540,6 +618,7 @@ export default function ContratoPage({ params }: { params: Promise<{ id: string 
                               valor={vars[f.key] ?? ""}
                               onChange={(v) => setVar(f.key, v)}
                               disabled={!editavel}
+                              fora={!emUso.has(f.key)}
                             />
                           ))}
                         </div>
@@ -557,77 +636,65 @@ export default function ContratoPage({ params }: { params: Promise<{ id: string 
               );
             })}
           </section>
+        </div>
+      )}
 
-          {editavel && (
-            <section className="rounded-2xl border border-white/[0.07] bg-panel p-5">
-              <div className="flex items-center justify-between">
-                <p className="font-display text-[15px] font-bold text-white">Texto deste contrato</p>
-                <button
-                  type="button"
-                  onClick={() => setEditarTexto((v) => !v)}
-                  className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-zinc-400 hover:text-white"
-                >
-                  <Pencil className="h-3 w-3" /> {editarTexto ? "Fechar" : "Editar cláusulas"}
-                </button>
-              </div>
-              <p className="mt-1 text-[12px] text-zinc-500">
-                Muda só este contrato. Para todos os próximos, edite o{" "}
-                <Link href="/contratos/modelo" className="text-zinc-300 underline-offset-2 hover:underline">
-                  modelo
-                </Link>
-                .
+      {passo === 2 && (
+        <div className="rounded-2xl lg:bg-white/[0.02] lg:p-6">
+          {editavel ? (
+            <EditorContrato
+              numero={k.number}
+              corpo={corpo}
+              vars={vars}
+              moeda={moeda}
+              onCorpo={(novo) => {
+                setCorpo(novo);
+                setSujo(true);
+              }}
+            />
+          ) : (
+            <ContractDocument numero={k.number} texto={texto} vars={k.variables} aceite={aceite} />
+          )}
+        </div>
+      )}
+
+      {passo === 3 && (
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          <div className="space-y-4">
+          {pendencias.length > 0 && (
+            <section className="rounded-2xl border border-amber-400/25 bg-amber-400/[0.05] p-4 text-[12.5px] text-amber-200">
+              <p className="mb-1.5 flex items-center gap-1.5 font-semibold">
+                <AlertTriangle className="h-3.5 w-3.5" /> Antes de enviar
               </p>
-              {editarTexto && (
-                <textarea
-                  value={corpo}
-                  onChange={(e) => {
-                    setCorpo(e.target.value);
-                    setSujo(true);
-                  }}
-                  rows={18}
-                  spellCheck
-                  lang="pt-BR"
-                  className={`${inputCls} mt-3 resize-y font-mono text-[12px] leading-relaxed`}
-                />
+              <ul className="list-disc space-y-0.5 pl-5">
+                {pendencias.map((p) => (
+                  <li key={p}>{p}</li>
+                ))}
+              </ul>
+              <button type="button" onClick={() => irPara(1)} className="mt-2 font-semibold underline underline-offset-2">
+                Voltar aos campos
+              </button>
+              {pendencias.some((p) => /faltando/.test(p)) && c && (
+                <p className="mt-2 text-amber-200/70">
+                  Complete o{" "}
+                  <Link href={`/clientes?cliente=${c.id}`} className="underline">
+                    cadastro do cliente
+                  </Link>{" "}
+                  ou escreva direto na qualificação.
+                </p>
               )}
             </section>
           )}
 
-        </div>
-
-        <div className={`space-y-3 lg:col-start-1 lg:row-start-2 xl:col-start-3 xl:row-start-1 ${aba === "previa" ? "hidden lg:block" : ""}`}>
-          <section className="rounded-2xl border border-white/[0.07] bg-panel p-5">
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-zinc-500">Assinatura</p>
-            <div className="mt-3.5 grid grid-cols-4 gap-1.5">
-              {ETAPAS.map((e, i) => (
-                <div key={e} className="h-1 overflow-hidden rounded-full bg-white/[0.08]">
-                  <motion.div
-                    className="h-full rounded-full bg-volt"
-                    initial={false}
-                    animate={{ width: i <= etapaAtual ? "100%" : "0%" }}
-                    transition={{ duration: 0.5, delay: i * 0.08, ease: [0.22, 1, 0.36, 1] }}
-                  />
-                </div>
-              ))}
-            </div>
-            <div className="mt-2 grid grid-cols-4 gap-1.5 text-[11px]">
-              {ETAPAS.map((e, i) => (
-                <span key={e} className={i === etapaAtual ? "font-semibold text-volt" : i < etapaAtual ? "text-zinc-300" : "text-zinc-500"}>
-                  {e}
-                </span>
-              ))}
-            </div>
-            {k.status === "cancelled" && <p className="mt-3 text-[12px] text-red-300">Contrato cancelado.</p>}
-          </section>
-
           {k.status !== "cancelled" && k.status !== "signed" && k.status !== "accepted" && (
             <section className="space-y-2 rounded-2xl border border-white/[0.07] bg-panel p-5">
-              <p className="mb-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-zinc-500">Enviar para aceite</p>
+              <h2 className="font-display text-[17px] font-semibold text-white">Enviar para aceite</h2>
+              <p className="pb-2 text-[12.5px] text-zinc-500">O cliente lê, baixa e aceita pelo link, com nome e CPF.</p>
               <button
                 type="button"
                 onClick={() => enviar("whatsapp")}
                 disabled={!!ocupado || pendencias.length > 0}
-                className="flex w-full items-center justify-center gap-2 rounded-full bg-volt px-4 py-2.5 text-[12.5px] font-bold text-onvolt disabled:opacity-40"
+                className="kr-btn kr-btn-pri w-full"
               >
                 {ocupado === "whatsapp" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MessageCircle className="h-3.5 w-3.5" />}
                 Mandar pelo WhatsApp
@@ -637,7 +704,7 @@ export default function ContratoPage({ params }: { params: Promise<{ id: string 
                   type="button"
                   onClick={() => setEmailPara(dados.contact?.email ?? c?.billingEmail ?? c?.email ?? "")}
                   disabled={pendencias.length > 0}
-                  className="flex w-full items-center justify-center gap-2 rounded-full border border-white/[0.09] px-4 py-2.5 text-[12.5px] font-semibold text-zinc-300 hover:text-white disabled:opacity-40"
+                  className="kr-btn kr-btn-sec w-full"
                 >
                   <Mail className="h-3.5 w-3.5" /> Mandar por e-mail
                 </button>
@@ -672,60 +739,81 @@ export default function ContratoPage({ params }: { params: Promise<{ id: string 
                 type="button"
                 onClick={() => enviar("link")}
                 disabled={!!ocupado || pendencias.length > 0}
-                className="flex w-full items-center justify-center gap-1.5 rounded-full border border-white/[0.09] py-2 text-[12px] font-semibold text-zinc-400 hover:text-white disabled:opacity-40"
+                className="kr-btn kr-btn-sec w-full"
               >
-                <Copy className="h-3 w-3" /> Copiar link {k.status === "draft" ? "e marcar como enviado" : ""}
+                <Copy className="h-4 w-4" /> Copiar link {k.status === "draft" ? "e marcar como enviado" : ""}
               </button>
+              {k.status === "sent" && (
+                <a href={publicUrl} target="_blank" rel="noreferrer" className="kr-btn kr-btn-ghost w-full">
+                  <ExternalLink className="h-4 w-4" /> Ver como o cliente vê
+                </a>
+              )}
             </section>
           )}
 
-          <section className="rounded-2xl border border-white/[0.07] bg-panel p-5 text-[12.5px]">
-            <p className="mb-3 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-zinc-500">Trilha de auditoria</p>
-            <ul className="space-y-1.5 text-zinc-400">
-              <li>Criado {quando(k.createdAt)}</li>
-              {k.sentAt && <li>Enviado {quando(k.sentAt)}</li>}
-              {k.status !== "draft" && (
-                <li className={k.viewedAt ? "text-zinc-200" : ""}>
-                  {k.viewedAt ? `Cliente abriu ${quando(k.viewedAt)}` : "Cliente ainda não abriu"}
-                </li>
-              )}
-              {aceite && (
-                <li className="text-emerald-300">
-                  Aceito por {aceite.nome} {quando(k.acceptedAt)}
-                  {aceite.ip ? ` · IP ${aceite.ip}` : ""}
-                </li>
-              )}
-              {k.signedAt && (
-                <li className="text-volt">
-                  Assinado em {new Date(k.signedAt).toLocaleDateString("pt-BR")}
-                  {k.signedNote ? ` · ${k.signedNote}` : ""}
-                </li>
-              )}
-            </ul>
-            {k.signedFileUrl && (
-              <a
-                href={k.signedFileUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-volt/30 px-3 py-1.5 text-[12px] font-semibold text-volt"
-              >
-                <FileCheck2 className="h-3.5 w-3.5" /> PDF assinado
-              </a>
-            )}
+            <section className="rounded-2xl border border-white/[0.07] bg-panel p-5">
+              <h2 className="font-display text-[17px] font-semibold text-white">Baixar</h2>
+              <p className="mt-1 text-[12.5px] text-zinc-500">
+                {k.status === "draft"
+                  ? "O contrato sai como está agora, mesmo em rascunho."
+                  : aceite
+                    ? "O contrato sai com o aceite do cliente registrado."
+                    : "O contrato ainda sai sem o aceite do cliente."}
+              </p>
+              <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                {(
+                  [
+                    ["contrato", "Contrato em PDF"],
+                    ["trilha", "Trilha de auditoria"],
+                  ] as const
+                ).map(([qual, rotulo]) => (
+                  <button key={qual} type="button" onClick={() => baixar(qual)} disabled={!!ocupado} className="kr-btn kr-btn-sec">
+                    {ocupado === `pdf-${qual}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                    {rotulo}
+                  </button>
+                ))}
+                {k.signedFileUrl && (
+                  <a href={k.signedFileUrl} target="_blank" rel="noreferrer" className="kr-btn kr-btn-sec sm:col-span-2">
+                    <FileCheck2 className="h-4 w-4" /> PDF assinado
+                  </a>
+                )}
+              </div>
+            </section>
+          </div>
 
-            {k.status !== "draft" && (
-              <a
-                href={publicUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-full border border-white/[0.09] py-2 text-[12px] font-semibold text-zinc-400 hover:text-white"
-              >
-                <ExternalLink className="h-3 w-3" /> Abrir link / baixar PDF para o gov.br
-              </a>
+          <section className="rounded-2xl border border-white/[0.07] bg-panel p-5 text-[13px]">
+            <h2 className="font-display text-[17px] font-semibold text-white">Trilha de auditoria</h2>
+            <p className="mt-1 text-[12.5px] text-zinc-500">Horário de Brasília.</p>
+            <ol className="mt-5">
+              {trilha(k).map((e, i, todos) => (
+                <li key={e.titulo} className="relative pb-5 pl-6 last:pb-0">
+                  {i < todos.length - 1 && <span className="absolute bottom-0 left-[4.5px] top-3 w-px bg-white/[0.12]" />}
+                  <span className="absolute left-0 top-[5px] h-2.5 w-2.5 rounded-full bg-emerald-400" />
+                  <p className="font-semibold text-zinc-100">{e.titulo}</p>
+                  <p className="font-mono text-[12px] text-zinc-500">{horarioTrilha(e.em, "America/Sao_Paulo", e.soData)}</p>
+                  {e.detalhes.map((d) => (
+                    <p key={d} className="mt-0.5 break-words text-[12.5px] text-zinc-400">
+                      {d}
+                    </p>
+                  ))}
+                </li>
+              ))}
+            </ol>
+            {k.status === "sent" && (
+              <p className="mt-4 text-[12.5px] text-zinc-500">
+                {k.viewedAt ? "Aguardando o aceite do cliente." : "O cliente ainda não abriu o link."}
+              </p>
             )}
-
+            {k.status === "cancelled" && <p className="mt-4 text-[12.5px] text-red-300">Contrato cancelado.</p>}
+            {k.acceptedHash && (
+              <p className="mt-4 text-[12px] text-zinc-500">
+                Código do texto aceito (SHA-256): <span className="break-all font-mono">{k.acceptedHash}</span>
+              </p>
+            )}
+            {k.status !== "cancelled" && (
+              <div className="mt-5 border-t border-white/[0.07] pt-5">
             {assinando ? (
-              <div className="mt-4 space-y-3 rounded-xl border border-white/[0.09] p-3">
+              <div className="space-y-3 rounded-xl border border-white/[0.09] p-3">
                 <p className="font-semibold text-zinc-200">Assinado no gov.br</p>
                 <label className={labelCls}>
                   Data da assinatura
@@ -769,7 +857,7 @@ export default function ContratoPage({ params }: { params: Promise<{ id: string 
                 </div>
               </div>
             ) : (
-              <div className="mt-4 flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2">
                 {(k.status === "sent" || k.status === "accepted") && (
                   <button
                     type="button"
@@ -808,15 +896,38 @@ export default function ContratoPage({ params }: { params: Promise<{ id: string 
                 Texto travado no aceite. Para mudar alguma cláusula agora, cancele e gere um novo.
               </p>
             )}
+              </div>
+            )}
           </section>
         </div>
+      )}
 
-        <div className={`lg:sticky lg:top-[76px] lg:col-start-2 lg:row-span-2 lg:row-start-1 ${aba === "campos" ? "hidden lg:block" : ""}`}>
-          <div className="rounded-2xl bg-[#e9ebe4] p-2 sm:p-4 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
+      <div className="flex items-center justify-between gap-3">
+        {passo > 1 ? (
+          <button type="button" onClick={() => irPara((passo - 1) as Passo)} disabled={!!ocupado} className="kr-btn kr-btn-sec">
+            <ArrowLeft className="h-4 w-4" /> {PASSOS[passo - 2].nome}
+          </button>
+        ) : (
+          <span />
+        )}
+        {passo < 3 && (
+          <button type="button" onClick={() => irPara((passo + 1) as Passo)} disabled={!!ocupado} className="kr-btn kr-btn-pri">
+            {passo === 1 ? "Ver o contrato" : "Seguir para o envio"} <ArrowRight className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+
+      {/* Folhas que viram PDF: fora da tela, sempre com os dados salvos. */}
+      {passo === 3 && (
+        <div aria-hidden className="pointer-events-none fixed left-[-20000px] top-0 w-[820px]">
+          <div ref={folhaRef}>
             <ContractDocument numero={k.number} texto={texto} vars={k.acceptedText ? k.variables : vars} aceite={aceite} />
           </div>
+          <div ref={trilhaRef}>
+            <TrilhaDocumento k={k} geradoEm={geradoEm || k.createdAt} />
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

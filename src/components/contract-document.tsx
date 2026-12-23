@@ -1,4 +1,4 @@
-import { blocos, numeroContrato, type Trecho, type Variaveis } from "@/lib/contracts";
+import { blocos, CONTRATADA, numeroContrato, type Bloco, type Trecho, type Variaveis } from "@/lib/contracts";
 
 /**
  * O contrato como folha: mesma na página pública, na pré-visualização e no
@@ -12,12 +12,12 @@ export interface AceiteDoc {
   hash: string | null;
 }
 
-function cpfMascarado(cpf: string): string {
+export function cpfMascarado(cpf: string): string {
   const d = cpf.replace(/\D/g, "");
   return d.length === 11 ? `***.${d.slice(3, 6)}.${d.slice(6, 9)}-**` : "***";
 }
 
-function dataHora(d: string | Date): string {
+export function dataHora(d: string | Date): string {
   return new Date(d).toLocaleString("pt-BR", {
     timeZone: "America/Sao_Paulo",
     day: "2-digit",
@@ -71,6 +71,62 @@ function Assinatura({ empresa, pessoa, aceite }: { empresa: string; pessoa: stri
   );
 }
 
+/* Kreativ.ae - Digital Agency — Folha e bloco separados: o editor do contrato
+   montado usa os mesmos, então editar e ler têm a mesma cara. */
+export function FolhaContrato({ numero, children }: { numero: number; children: React.ReactNode }) {
+  return (
+    <article className="doc-folha doc-contrato mx-auto w-full max-w-[820px] rounded-2xl border border-black/[0.06] bg-white px-6 py-8 font-[family-name:var(--font-encode)] text-[13.5px] leading-[1.65] text-[#1a1c22] shadow-[0_20px_60px_-30px_rgba(0,0,0,0.35)] sm:px-14 sm:py-14">
+      <p className="mb-6 text-right text-[11px] font-semibold uppercase tracking-[0.2em] text-[#8a8f98]">
+        {numeroContrato(numero)}
+      </p>
+      {children}
+    </article>
+  );
+}
+
+export function BlocoContrato({ b, vars, aceite }: { b: Bloco; vars: Variaveis; aceite?: AceiteDoc | null }) {
+  if (b.tipo === "titulo")
+    return (
+      <h1 className="mb-8 text-center text-[16px] font-bold leading-snug">
+        {b.linhas.map((l, j) => (
+          <span key={j} className="block">
+            <Linha trechos={l} />
+          </span>
+        ))}
+      </h1>
+    );
+  if (b.tipo === "secao")
+    return (
+      <h2 className="doc-evitar-quebra-depois mb-3 mt-7 text-center text-[13.5px] font-bold">
+        {b.linhas.map((l, j) => (
+          <span key={j} className="block">
+            <Linha trechos={l} />
+          </span>
+        ))}
+      </h2>
+    );
+  if (b.tipo === "assinaturas")
+    return (
+      <div className="mt-10 grid gap-10 sm:grid-cols-2">
+        <Assinatura
+          empresa={vars.contratante_nome ?? ""}
+          pessoa={vars.contratante_representante ?? ""}
+          aceite={aceite}
+        />
+        <Assinatura empresa={CONTRATADA} pessoa={vars.contratada_representante ?? ""} />
+      </div>
+    );
+  return (
+    <p className={`mb-4 ${b.direita ? "doc-evitar-quebra-depois text-right" : "text-justify"} [hyphens:auto]`} lang="pt-BR">
+      {b.linhas.map((l, j) => (
+        <span key={j} className="block">
+          <Linha trechos={l} />
+        </span>
+      ))}
+    </p>
+  );
+}
+
 export function ContractDocument({
   numero,
   texto,
@@ -83,63 +139,17 @@ export function ContractDocument({
   vars: Variaveis;
   aceite?: AceiteDoc | null;
 }) {
-  const bs = blocos(texto);
   return (
-    <article className="doc-folha doc-contrato mx-auto w-full max-w-[820px] rounded-2xl border border-black/[0.06] bg-white px-6 py-8 text-[13.5px] leading-[1.65] text-[#1a1c22] shadow-[0_20px_60px_-30px_rgba(0,0,0,0.35)] sm:px-14 sm:py-14">
-      <p className="mb-6 text-right text-[11px] font-semibold uppercase tracking-[0.2em] text-[#8a8f98]">
-        {numeroContrato(numero)}
-      </p>
-      {bs.map((b, i) => {
-        if (b.tipo === "titulo")
-          return (
-            <h1 key={i} className="mb-8 text-center text-[16px] font-bold leading-snug">
-              {b.linhas.map((l, j) => (
-                <span key={j} className="block">
-                  <Linha trechos={l} />
-                </span>
-              ))}
-            </h1>
-          );
-        if (b.tipo === "secao")
-          return (
-            <h2 key={i} className="doc-evitar-quebra-depois mb-3 mt-7 text-center text-[13.5px] font-bold">
-              {b.linhas.map((l, j) => (
-                <span key={j} className="block">
-                  <Linha trechos={l} />
-                </span>
-              ))}
-            </h2>
-          );
-        if (b.tipo === "assinaturas")
-          return (
-            <div key={i} className="mt-10 grid gap-10 sm:grid-cols-2">
-              <Assinatura
-                empresa={vars.contratante_nome ?? ""}
-                pessoa={vars.contratante_representante ?? ""}
-                aceite={aceite}
-              />
-              <Assinatura
-                empresa="KREATIV.AE – CREATIVE DIGITAL AGENCY LTDA"
-                pessoa={vars.contratada_representante ?? ""}
-              />
-            </div>
-          );
-        return (
-          <p key={i} className={`mb-4 ${b.direita ? "text-right" : "text-justify"} [hyphens:auto]`} lang="pt-BR">
-            {b.linhas.map((l, j) => (
-              <span key={j} className="block">
-                <Linha trechos={l} />
-              </span>
-            ))}
-          </p>
-        );
-      })}
+    <FolhaContrato numero={numero}>
+      {blocos(texto).map((b, i) => (
+        <BlocoContrato key={i} b={b} vars={vars} aceite={aceite} />
+      ))}
       {aceite?.hash && (
         <p className="mt-10 border-t border-black/[0.08] pt-3 text-[10.5px] leading-relaxed text-[#6b707a]">
           Aceito eletronicamente pelo link em {dataHora(aceite.em)}. Código de verificação do texto aceito
           (SHA-256): <span className="break-all font-mono">{aceite.hash}</span>
         </p>
       )}
-    </article>
+    </FolhaContrato>
   );
 }

@@ -17,6 +17,9 @@ export const CONTRACT_STATUS_LABEL: Record<ContractStatus, string> = {
   cancelled: "Cancelado",
 };
 
+/** A contratada, como sai no bloco de assinaturas. */
+export const CONTRATADA = "KREATIV.AE – CREATIVE DIGITAL AGENCY LTDA";
+
 export function numeroContrato(n: number): string {
   return `CTR-${String(n).padStart(4, "0")}`;
 }
@@ -231,6 +234,8 @@ export function problemas(vars: Variaveis, corpo: string): string[] {
   }
   const desconhecidos = [...usados].filter((k) => !CAMPO_POR_KEY.has(k) && !CALCULADOS.has(k));
   for (const k of desconhecidos) erros.push(`O texto usa {{${k}}}, que não existe.`);
+  // Marca de campo que sobrou solta no texto depois de uma edição.
+  for (const m of corpo.matchAll(/⟦([^⟧\n]*)⟧?/g)) erros.push(`Complete “${m[1] || "campo"}” no texto do contrato.`);
   return erros;
 }
 
@@ -365,7 +370,7 @@ export function blocos(textoPreenchido: string): Bloco[] {
 /** Texto puro (sem marcação) — é o que o hash do aceite protege. */
 export function textoPuro(textoPreenchido: string, vars: Variaveis): string {
   return textoPreenchido
-    .replace(/\[\[assinaturas\]\]/g, `${vars.contratante_nome ?? ""} / ${vars.contratante_representante ?? ""}\nKREATIV.AE – CREATIVE DIGITAL AGENCY LTDA / ${vars.contratada_representante ?? ""}`)
+    .replace(/\[\[assinaturas\]\]/g, `${vars.contratante_nome ?? ""} / ${vars.contratante_representante ?? ""}\n${CONTRATADA} / ${vars.contratada_representante ?? ""}`)
     .replace(/\*\*/g, "")
     .replace(/^#+\s+/gm, "")
     .replace(/^>\s?/gm, "")
@@ -377,4 +382,152 @@ export function textoPuro(textoPreenchido: string, vars: Variaveis): string {
 export function mensagemContrato(opts: { nome: string | null; numero: number; link: string }): string {
   const ola = opts.nome ? `Olá, ${opts.nome}!` : "Olá!";
   return `${ola} Segue o contrato ${numeroContrato(opts.numero)} da kreativ.ae para leitura e aceite:\n${opts.link}\n\nPelo link dá pra ler tudo, baixar em PDF e dar o aceite. Qualquer dúvida, é só responder aqui.`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Kreativ.ae - Digital Agency — Edição por blocos do contrato montado  */
+/* ------------------------------------------------------------------ */
+
+/** Blocos do texto com os {{campos}}: um por parágrafo, título ou cláusula. */
+export function separarBlocos(corpo: string): string[] {
+  return corpo.replace(/\r\n/g, "\n").split(/\n\s*\n/).map((b) => b.replace(/^\n+|\s+$/g, "")).filter((b) => b.trim());
+}
+
+export function juntarBlocos(bs: string[]): string {
+  return `${bs.join("\n\n")}\n`;
+}
+
+/** Marcação do começo das linhas do bloco ("## ", "# ", "> "), fora do que a pessoa edita. */
+function prefixoDoBloco(bruto: string): string {
+  const linhas = bruto.split("\n").filter((l) => l.trim());
+  if (linhas.every((l) => /^##\s/.test(l))) return "## ";
+  if (linhas.every((l) => /^#\s/.test(l))) return "# ";
+  if (linhas.every((l) => /^>\s?/.test(l))) return "> ";
+  return "";
+}
+
+function semPrefixo(bruto: string): string {
+  return prefixoDoBloco(bruto) ? bruto.replace(/^(#{1,2}|>)[^\S\n]*/gm, "") : bruto;
+}
+
+/** O bloco como aparece no contrato montado (valores no lugar dos campos). */
+export function textoDoBloco(bruto: string, vars: Variaveis, moeda: string): string {
+  return preencher(semPrefixo(bruto), vars, moeda);
+}
+
+const ehLetra = (c: string | undefined) => !!c && /[\p{L}\p{N}]/u.test(c);
+
+/**
+ * Devolve o bloco com os {{campos}} no lugar depois de editado já preenchido:
+ * o que não foi mexido continua ligado ao passo 1; o valor que a pessoa mudou
+ * vira texto fixo. Na dúvida, fica texto fixo — o contrato sai como foi lido.
+ */
+export function reaplicarCampos(bruto: string, vars: Variaveis, moeda: string, editado: string): string {
+  const fonte = semPrefixo(bruto);
+  const faixas: { ini: number; fim: number; campo: string }[] = [];
+  let original = "";
+  let ultimo = 0;
+  for (const m of fonte.matchAll(RE_CAMPO)) {
+    original += fonte.slice(ultimo, m.index);
+    const ini = original.length;
+    original += valorFormatado(m[1], m[2], vars, moeda);
+    faixas.push({ ini, fim: original.length, campo: m[0] });
+    ultimo = m.index + m[0].length;
+  }
+  original += fonte.slice(ultimo);
+
+  // Trecho mexido = entre o começo e o fim que continuam iguais.
+  const menor = Math.min(original.length, editado.length);
+  let p = 0;
+  while (p < menor && original[p] === editado[p]) p++;
+  let s = 0;
+  while (s < menor - p && original[original.length - 1 - s] === editado[editado.length - 1 - s]) s++;
+  const meio = editado.slice(p, editado.length - s);
+
+  const manter: { ini: number; fim: number; campo: string }[] = [];
+  for (const f of faixas) {
+    const valor = original.slice(f.ini, f.fim);
+    let ini = -1;
+    if (f.fim <= p) ini = f.ini;
+    else if (f.ini >= original.length - s) ini = f.ini + editado.length - original.length;
+    else if (valor.length >= 4) {
+      const i = meio.indexOf(valor);
+      const repetido = faixas.some((o) => o !== f && original.slice(o.ini, o.fim) === valor);
+      if (i >= 0 && !repetido && meio.indexOf(valor, i + 1) < 0) ini = p + i;
+    }
+    if (ini < 0) continue;
+    const fim = ini + valor.length;
+    // "10" que virou "100" não é mais o campo.
+    if (ehLetra(valor[0]) && ehLetra(editado[ini - 1]) && !ehLetra(original[f.ini - 1])) continue;
+    if (ehLetra(valor[valor.length - 1]) && ehLetra(editado[fim]) && !ehLetra(original[f.fim])) continue;
+    manter.push({ ini, fim, campo: f.campo });
+  }
+  manter.sort((a, b) => a.ini - b.ini);
+
+  let out = "";
+  let pos = 0;
+  for (const f of manter) {
+    if (f.ini < pos) continue;
+    out += editado.slice(pos, f.ini) + f.campo;
+    pos = f.fim;
+  }
+  out += editado.slice(pos);
+
+  const prefixo = prefixoDoBloco(bruto);
+  return prefixo ? out.split("\n").map((l) => (l.trim() ? prefixo + l : l)).join("\n") : out;
+}
+
+/* ------------------------------------------------------------------ */
+/* Kreativ.ae - Digital Agency — Trilha de auditoria                    */
+/* ------------------------------------------------------------------ */
+
+type Momento = string | Date | null;
+export interface DadosTrilha {
+  status: string;
+  createdAt: Momento;
+  sentAt: Momento;
+  viewedAt: Momento;
+  acceptedAt: Momento;
+  acceptedName: string | null;
+  acceptedDocument: string | null;
+  acceptedIp: string | null;
+  acceptedUserAgent?: string | null;
+  signedAt: Momento;
+  signedNote: string | null;
+}
+export interface EventoTrilha {
+  titulo: string;
+  em: string | Date;
+  /** Só a data é conhecida (assinatura no gov.br). */
+  soData?: boolean;
+  detalhes: string[];
+}
+
+/** O que está registrado, na ordem em que aconteceu. */
+export function trilha(k: DadosTrilha): EventoTrilha[] {
+  const out: EventoTrilha[] = [];
+  if (k.createdAt) out.push({ titulo: "Contrato criado", em: k.createdAt, detalhes: [] });
+  if (k.sentAt) out.push({ titulo: "Enviado para aceite", em: k.sentAt, detalhes: [] });
+  if (k.viewedAt) out.push({ titulo: "Aberto pelo cliente", em: k.viewedAt, detalhes: ["Primeira abertura do link."] });
+  if (k.acceptedAt)
+    out.push({
+      titulo: "Aceito eletronicamente",
+      em: k.acceptedAt,
+      detalhes: [
+        k.acceptedName ? `Nome: ${k.acceptedName}` : "",
+        k.acceptedDocument ? `CPF: ${formatarDocumento(k.acceptedDocument, "cpf")}` : "",
+        k.acceptedIp ? `IP: ${k.acceptedIp}` : "",
+        k.acceptedUserAgent ? `Navegador: ${k.acceptedUserAgent}` : "",
+      ].filter(Boolean),
+    });
+  // Pode ter voltado a rascunho e sido reenviado: vale a hora, não a etapa.
+  out.sort((a, b) => new Date(a.em).getTime() - new Date(b.em).getTime());
+  if (k.signedAt)
+    out.push({
+      titulo: "Marcado como assinado",
+      em: k.signedAt,
+      soData: true,
+      detalhes: k.signedNote ? [`Observação: ${k.signedNote}`] : [],
+    });
+  return out;
 }
