@@ -62,11 +62,11 @@ describe("contrato de site preenchido (caso For Wheels)", () => {
     const b = blocos(texto);
     expect(b[0]).toMatchObject({ tipo: "titulo" });
     expect(b.filter((x) => x.tipo === "secao")).toHaveLength(6);
-    expect(b.at(-1)).toEqual({ tipo: "assinaturas" });
+    expect(b.at(-1)).toEqual({ tipo: "assinaturas", comPessoa: false });
     const puro = textoPuro(texto, vars);
     expect(puro).not.toContain("**");
     expect(puro.startsWith("CONTRATO DE PRESTAÇÃO DE SERVIÇOS")).toBe(true);
-    expect(puro).toContain("SHEILA APARECIDA VIEIRA");
+    expect(puro).not.toContain("SHEILA APARECIDA VIEIRA");
   });
 });
 
@@ -78,7 +78,8 @@ describe("campos faltando", () => {
     const vars = variaveisIniciais({ cliente: { ...forWheels, document: null }, representante: null, valorCentavos: null, hoje: "2026-05-20" });
     const p = problemas(vars, MODELO_SITE);
     expect(p).toContain("Preencha “Valor total”.");
-    expect(p).toContain("Preencha “Quem assina pelo contratante”.");
+    // Assina só a empresa: o nome da pessoa não é exigido.
+    expect(p.some((x) => x.includes("Quem assina"))).toBe(false);
     expect(p.some((x) => x.includes("CNPJ faltando"))).toBe(true);
   });
 

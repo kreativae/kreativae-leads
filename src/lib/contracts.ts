@@ -175,19 +175,28 @@ export function hojeIso(fuso = "America/Sao_Paulo"): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: fuso }).format(new Date());
 }
 
+/** Só o que vem do cadastro do cliente (criação e "importar cliente"). */
+export function variaveisDoCliente(c: ClienteParaContrato, representante: string | null): Variaveis {
+  const dominio = dominioDe(c.website);
+  return {
+    contratante_nome: (c.legalName?.trim() || c.name).toUpperCase(),
+    contratante_qualificacao: qualificacao(c),
+    contratante_representante: (representante ?? "").toUpperCase(),
+    // Sem site no cadastro, o domínio já escrito no contrato fica.
+    ...(dominio ? { dominio } : {}),
+  };
+}
+
 export function variaveisIniciais(opts: {
   cliente: ClienteParaContrato;
   representante: string | null;
   valorCentavos: number | null;
   hoje: string;
 }): Variaveis {
-  const c = opts.cliente;
   return {
     ...PADROES,
-    contratante_nome: (c.legalName?.trim() || c.name).toUpperCase(),
-    contratante_qualificacao: qualificacao(c),
-    contratante_representante: (opts.representante ?? "").toUpperCase(),
-    dominio: dominioDe(c.website),
+    dominio: "",
+    ...variaveisDoCliente(opts.cliente, opts.representante),
     valor_total: opts.valorCentavos != null ? String(opts.valorCentavos) : "",
     data_assinatura: opts.hoje,
   };
@@ -249,9 +258,8 @@ const RE_CAMPO = /\{\{\s*([a-z_]+)\s*(?:\|\s*([a-z]+)\s*)?\}\}/g;
 export function camposUsados(corpo: string): Set<string> {
   const s = new Set<string>();
   for (const m of corpo.matchAll(RE_CAMPO)) s.add(m[1]);
-  // O bloco de assinaturas mostra os nomes das partes.
-  if (corpo.includes("[[assinaturas]]"))
-    for (const k of ["contratante_nome", "contratante_representante", "contratada_representante"]) s.add(k);
+  // O bloco de assinaturas mostra o nome da contratante.
+  if (corpo.includes("[[assinaturas]]")) s.add("contratante_nome");
   return s;
 }
 
@@ -311,9 +319,13 @@ function valorFormatado(key: string, filtro: string | undefined, vars: Variaveis
   return bruto;
 }
 
-/** Troca os {{campos}} pelos valores. Campo vazio vira ⟦marca⟧. */
+/**
+ * Troca os {{campos}} pelos valores. Campo vazio vira ⟦marca⟧.
+ * Assina só a empresa: o bloco sai como [[assinaturas-empresa]]. Textos aceitos
+ * antes disso guardam [[assinaturas]] e continuam com a pessoa, como foram aceitos.
+ */
 export function preencher(corpo: string, vars: Variaveis, moeda = "BRL"): string {
-  return corpo.replace(RE_CAMPO, (_m, key: string, filtro?: string) => valorFormatado(key, filtro, vars, moeda));
+  return corpo.replace(/\[\[assinaturas\]\]/g, "[[assinaturas-empresa]]").replace(RE_CAMPO, (_m, key: string, filtro?: string) => valorFormatado(key, filtro, vars, moeda));
 }
 
 /* ------------------------------------------------------------------ */
@@ -325,7 +337,7 @@ export type Bloco =
   | { tipo: "titulo"; linhas: Trecho[][] }
   | { tipo: "secao"; linhas: Trecho[][] }
   | { tipo: "paragrafo"; linhas: Trecho[][]; direita: boolean }
-  | { tipo: "assinaturas" };
+  | { tipo: "assinaturas"; comPessoa: boolean };
 
 function trechos(linha: string): Trecho[] {
   const out: Trecho[] = [];
@@ -345,8 +357,8 @@ export function blocos(textoPreenchido: string): Bloco[] {
   for (const bruto of textoPreenchido.replace(/\r\n/g, "\n").split(/\n\s*\n/)) {
     const linhas = bruto.split("\n").map((l) => l.trimEnd()).filter((l) => l.trim());
     if (!linhas.length) continue;
-    if (linhas.length === 1 && linhas[0].trim() === "[[assinaturas]]") {
-      out.push({ tipo: "assinaturas" });
+    if (linhas.length === 1 && /^\[\[assinaturas(-empresa)?\]\]$/.test(linhas[0].trim())) {
+      out.push({ tipo: "assinaturas", comPessoa: linhas[0].trim() === "[[assinaturas]]" });
       continue;
     }
     if (linhas.every((l) => /^#\s/.test(l)) && linhas.every((l) => !/^##/.test(l))) {
@@ -370,6 +382,7 @@ export function blocos(textoPreenchido: string): Bloco[] {
 /** Texto puro (sem marcação) — é o que o hash do aceite protege. */
 export function textoPuro(textoPreenchido: string, vars: Variaveis): string {
   return textoPreenchido
+    .replace(/\[\[assinaturas-empresa\]\]/g, `${vars.contratante_nome ?? ""}\n${CONTRATADA}`)
     .replace(/\[\[assinaturas\]\]/g, `${vars.contratante_nome ?? ""} / ${vars.contratante_representante ?? ""}\n${CONTRATADA} / ${vars.contratada_representante ?? ""}`)
     .replace(/\*\*/g, "")
     .replace(/^#+\s+/gm, "")
@@ -423,6 +436,7 @@ const ehLetra = (c: string | undefined) => !!c && /[\p{L}\p{N}]/u.test(c);
  * vira texto fixo. Na dúvida, fica texto fixo — o contrato sai como foi lido.
  */
 export function reaplicarCampos(bruto: string, vars: Variaveis, moeda: string, editado: string): string {
+  if (editado === textoDoBloco(bruto, vars, moeda)) return bruto;
   const fonte = semPrefixo(bruto);
   const faixas: { ini: number; fim: number; campo: string }[] = [];
   let original = "";

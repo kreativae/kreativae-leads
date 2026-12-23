@@ -105,7 +105,7 @@ export function EditorContrato({
     if (!lista) return <div key={i}>{visto}</div>;
     if (b.tipo === "assinaturas")
       return (
-        <div key={i} title="Os nomes vêm do passo Campos">
+        <div key={i} title="O nome vem do passo Campos">
           {visto}
         </div>
       );

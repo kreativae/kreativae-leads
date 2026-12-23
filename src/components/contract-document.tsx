@@ -46,7 +46,7 @@ function Linha({ trechos }: { trechos: Trecho[] }) {
   );
 }
 
-function Assinatura({ empresa, pessoa, aceite }: { empresa: string; pessoa: string; aceite?: AceiteDoc | null }) {
+function Assinatura({ empresa, pessoa, aceite }: { empresa: string; pessoa?: string; aceite?: AceiteDoc | null }) {
   return (
     <div className="doc-evitar-quebra text-center">
       <div className="flex h-16 items-end justify-center">
@@ -64,9 +64,12 @@ function Assinatura({ empresa, pessoa, aceite }: { empresa: string; pessoa: stri
         )}
       </div>
       <div className="border-t border-[#1a1c22] pt-1.5 text-[12px] font-bold uppercase leading-tight">{empresa}</div>
-      <div className="mt-8 border-t border-[#1a1c22] pt-1.5 text-[12px] font-bold uppercase leading-tight">
-        {pessoa || " "}
-      </div>
+      {/* Só nos contratos aceitos quando a pessoa ainda assinava junto. */}
+      {pessoa !== undefined && (
+        <div className="mt-8 border-t border-[#1a1c22] pt-1.5 text-[12px] font-bold uppercase leading-tight">
+          {pessoa || " "}
+        </div>
+      )}
     </div>
   );
 }
@@ -110,10 +113,10 @@ export function BlocoContrato({ b, vars, aceite }: { b: Bloco; vars: Variaveis; 
       <div className="mt-10 grid gap-10 sm:grid-cols-2">
         <Assinatura
           empresa={vars.contratante_nome ?? ""}
-          pessoa={vars.contratante_representante ?? ""}
+          pessoa={b.comPessoa ? (vars.contratante_representante ?? "") : undefined}
           aceite={aceite}
         />
-        <Assinatura empresa={CONTRATADA} pessoa={vars.contratada_representante ?? ""} />
+        <Assinatura empresa={CONTRATADA} pessoa={b.comPessoa ? (vars.contratada_representante ?? "") : undefined} />
       </div>
     );
   return (

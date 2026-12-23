@@ -23,6 +23,7 @@ import {
   Save,
   Trash2,
   Upload,
+  UserRoundSearch,
   X,
   ChevronDown,
 } from "lucide-react";
@@ -39,6 +40,7 @@ import {
 import { formatarMoeda, lerValorEmCentavos, numeroOrcamento } from "@/lib/quotes";
 import { CONTRACT_STATUS_UI } from "@/lib/contracts-ui";
 import { ContractDocument } from "@/components/contract-document";
+import { EscolherCliente } from "@/components/contract-client-picker";
 import { EditorContrato } from "@/components/contract-editor";
 import { horarioTrilha, TrilhaDocumento } from "@/components/contract-trail";
 import { baixarPdfPaginado } from "@/lib/pdf-paginado";
@@ -86,6 +88,9 @@ const PASSOS = [
   { n: 2, nome: "Contrato", dica: "Ler e ajustar cláusulas" },
   { n: 3, nome: "Enviar", dica: "Aceite, PDF e auditoria" },
 ] as const;
+
+/** Assina só a empresa: estes só aparecem se o texto do contrato citar a pessoa. */
+const SO_SE_USADO = new Set(["contratante_representante", "contratada_representante"]);
 
 /** Campos que só entram no texto pelas parcelas calculadas. */
 const DAS_PARCELAS = ["valor_total", "pct_assinatura", "pct_layout", "pct_entrega"];
@@ -174,6 +179,9 @@ export default function ContratoPage({ params }: { params: Promise<{ id: string 
   const [sujo, setSujo] = useState(false);
   const [passo, setPasso] = useState<Passo | null>(null);
   const [geradoEm, setGeradoEm] = useState("");
+  const [importar, setImportar] = useState(false);
+  const [importando, setImportando] = useState<string | null>(null);
+  const [erroImportar, setErroImportar] = useState<string | null>(null);
   const folhaRef = useRef<HTMLDivElement>(null);
   const trilhaRef = useRef<HTMLDivElement>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
@@ -281,6 +289,37 @@ export default function ContratoPage({ params }: { params: Promise<{ id: string 
       return true;
     } finally {
       setOcupado(null);
+    }
+  }
+
+  async function importarCliente(clientId: string) {
+    setImportando(clientId);
+    setErroImportar(null);
+    try {
+      if (sujo && !(await salvar(true))) {
+        setErroImportar("Não deu para salvar o que já estava preenchido. Confira os campos e tente de novo.");
+        return;
+      }
+      const res = await fetch(`/api/contracts/${id}/client`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clientId }),
+      });
+      const d = (await res.json()) as { ok: boolean; error?: string; name?: string; quoteRemoved?: boolean };
+      if (!d.ok) {
+        setErroImportar(d.error ?? "Não foi possível importar.");
+        return;
+      }
+      await carregar();
+      setImportar(false);
+      setAviso({
+        tipo: "ok",
+        texto: `Dados de ${d.name} importados.${d.quoteRemoved ? " O orçamento ligado era de outro cliente e foi desvinculado; confira o valor." : ""}`,
+      });
+    } catch {
+      setErroImportar("Sem conexão. Tente de novo.");
+    } finally {
+      setImportando(null);
     }
   }
 
@@ -545,7 +584,7 @@ export default function ContratoPage({ params }: { params: Promise<{ id: string 
               </p>
             </div>
             {GRUPOS.map((g) => {
-              const campos = CAMPOS.filter((f) => f.grupo === g);
+              const campos = CAMPOS.filter((f) => f.grupo === g && (emUso.has(f.key) || !SO_SE_USADO.has(f.key)));
               const faltam = campos.filter(vazio).length;
               const aberto = gruposAbertos.has(g);
               return (
@@ -579,6 +618,22 @@ export default function ContratoPage({ params }: { params: Promise<{ id: string 
                         transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
                         className="overflow-hidden"
                       >
+                        {g === "Partes" && k.status === "draft" && (
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 pb-4">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setErroImportar(null);
+                                setImportar(true);
+                              }}
+                              disabled={!!ocupado}
+                              className="kr-btn kr-btn-sec"
+                            >
+                              <UserRoundSearch className="h-4 w-4" /> Importar cliente cadastrado
+                            </button>
+                            {c && <span className="text-[12.5px] text-zinc-500">Agora: {c.name}</span>}
+                          </div>
+                        )}
                         {g === "Valores" && (
                           <div className="flex flex-wrap items-center gap-3 px-5 pb-3">
                             <span className="text-[12.5px] font-semibold text-zinc-200">Moeda</span>
@@ -916,6 +971,16 @@ export default function ContratoPage({ params }: { params: Promise<{ id: string 
           </button>
         )}
       </div>
+
+      {importar && (
+        <EscolherCliente
+          atualId={k.clientId}
+          importando={importando}
+          erro={erroImportar}
+          onEscolher={importarCliente}
+          onFechar={() => setImportar(false)}
+        />
+      )}
 
       {/* Folhas que viram PDF: fora da tela, sempre com os dados salvos. */}
       {passo === 3 && (

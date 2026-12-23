@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MODELO_SITE } from "./contract-template";
-import { juntarBlocos, PADROES, preencher, problemas, reaplicarCampos, separarBlocos, textoDoBloco, trilha } from "./contracts";
+import { blocos, juntarBlocos, PADROES, preencher, problemas, reaplicarCampos, separarBlocos, textoDoBloco, textoPuro, trilha, variaveisDoCliente } from "./contracts";
 
 const vars = { ...PADROES, contratante_nome: "LOJA TESTE", dominio: "loja.test", valor_total: "150000", data_assinatura: "2026-12-23" };
 const editar = (bruto: string, f: (t: string) => string) => reaplicarCampos(bruto, vars, "EUR", f(textoDoBloco(bruto, vars, "EUR")));
@@ -35,6 +35,28 @@ describe("edição do contrato montado", () => {
   it("marca de campo solta impede o envio", () => {
     const b = reaplicarCampos("site {{dominio}}", { ...vars, dominio: "" }, "BRL", "site ⟦Dom");
     expect(problemas(vars, b).join()).toContain("Dom");
+  });
+});
+
+describe("assinaturas", () => {
+  it("contrato novo assina só a empresa e não exige a pessoa", () => {
+    const texto = preencher("[[assinaturas]]", vars);
+    expect(blocos(texto)).toEqual([{ tipo: "assinaturas", comPessoa: false }]);
+    expect(textoPuro(texto, vars)).toBe("LOJA TESTE\nKREATIV.AE – CREATIVE DIGITAL AGENCY LTDA");
+    expect(problemas({ ...vars, contratada_representante: "" }, "[[assinaturas]]")).toEqual([]);
+  });
+  it("texto aceito antes continua com a pessoa", () => {
+    expect(blocos("[[assinaturas]]")).toEqual([{ tipo: "assinaturas", comPessoa: true }]);
+  });
+});
+
+describe("importar cliente", () => {
+  const c = { name: "Loja", legalName: "Loja Teste Lda", docType: "nif", document: "000000000", address: "Rua 1", neighborhood: null, city: "Lisboa", state: null, postcode: null, country: "PT", website: null };
+  it("traz nome e qualificação; sem site, não apaga o domínio", () => {
+    const v = variaveisDoCliente(c, null);
+    expect(v.contratante_nome).toBe("LOJA TESTE LDA");
+    expect(v.contratante_qualificacao).toContain("Lisboa");
+    expect("dominio" in v).toBe(false);
   });
 });
 
