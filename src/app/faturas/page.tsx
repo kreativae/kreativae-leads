@@ -151,7 +151,7 @@ function NovaFatura({ quoteInicial, onFechar }: { quoteInicial: string; onFechar
                       {numeroOrcamento(q.number, q.code)} · {q.title}
                     </span>
                   </span>
-                  <span className="shrink-0 font-serif text-[20px] text-white">{formatarMoeda(total, q.currency)}</span>
+                  <span className="shrink-0 font-display text-[17px] font-semibold tabular-nums text-white">{formatarMoeda(total, q.currency)}</span>
                 </button>
               );
             })}
@@ -238,7 +238,7 @@ function FaturasConteudo() {
     <div className="space-y-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="font-serif text-[40px] font-normal leading-[0.95] tracking-[-0.02em] text-white md:text-[48px]">Faturas</h1>
+          <h1 className="font-display text-[32px] font-semibold leading-[1.05] tracking-[-0.02em] text-white md:text-[38px]">Faturas</h1>
           <p className="mt-2 text-[14.5px] text-zinc-400">
             Emita a partir de um orçamento aprovado e baixe o Original e a Cópia em PDF.
           </p>

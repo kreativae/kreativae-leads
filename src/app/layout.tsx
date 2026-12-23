@@ -1,13 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import { Geist, Geist_Mono, Instrument_Serif } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
 import { AppShell } from "@/components/shell";
 import { THEME_INIT_SCRIPT } from "@/components/theme";
 
 /* Kreativ.ae - Digital Agency — v2 "Mesa de operação":
-   Instrument Serif nos títulos e números grandes, Geist na interface,
+   Encode Sans nos títulos e números, Geist na interface,
    Geist Mono nos dados. */
 const geist = Geist({
   subsets: ["latin"],
@@ -22,21 +22,13 @@ const geistMono = Geist_Mono({
   display: "swap",
 });
 
-/* Kreativ.ae - Digital Agency — Fonte da identidade visual: orçamento e fatura. */
+/* Kreativ.ae - Digital Agency — Fonte da identidade visual: títulos, números, orçamento e fatura. */
 const encode = localFont({
   src: [
     { path: "../fonts/EncodeSans-Regular.ttf", weight: "400", style: "normal" },
     { path: "../fonts/EncodeSans-SemiBold.ttf", weight: "600", style: "normal" },
   ],
   variable: "--font-encode",
-  display: "swap",
-});
-
-const serif = Instrument_Serif({
-  subsets: ["latin"],
-  variable: "--font-instrument",
-  weight: "400",
-  style: ["normal", "italic"],
   display: "swap",
 });
 
@@ -63,7 +55,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="pt-BR" suppressHydrationWarning>
       <body
-        className={`${geist.variable} ${geistMono.variable} ${serif.variable} ${encode.variable} font-sans bg-ink text-zinc-200 antialiased`}
+        className={`${geist.variable} ${geistMono.variable} ${encode.variable} font-sans bg-ink text-zinc-200 antialiased`}
       >
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <AppShell>{children}</AppShell>

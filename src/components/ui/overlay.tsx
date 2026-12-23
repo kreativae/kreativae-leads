@@ -172,7 +172,7 @@ function Cabecalho({ title, subtitle, onClose }: { title?: ReactNode; subtitle?:
   return (
     <div className="flex items-start gap-3 border-b border-white/[0.08] bg-panel px-5 py-4 md:px-6">
       <div className="min-w-0 flex-1">
-        {title && <h2 className="font-serif text-[30px] leading-none tracking-[-0.01em] text-white">{title}</h2>}
+        {title && <h2 className="font-display text-[24px] font-semibold leading-tight tracking-[-0.01em] text-white">{title}</h2>}
         {subtitle && <div className="mt-1.5 text-[12.5px] text-zinc-500">{subtitle}</div>}
       </div>
       <CloseButton onClick={onClose} />

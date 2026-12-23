@@ -261,7 +261,7 @@ function ContaInner() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-serif text-[40px] font-normal leading-[0.95] tracking-[-0.02em] text-white md:text-[48px]">
+        <h1 className="font-display text-[32px] font-semibold leading-[1.05] tracking-[-0.02em] text-white md:text-[38px]">
           {me.name}
         </h1>
         <p className="mt-1.5 text-[14px] text-zinc-400">

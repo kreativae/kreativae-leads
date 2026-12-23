@@ -678,7 +678,7 @@ export default function LogsSecretosPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-serif text-[40px] font-normal leading-[0.95] tracking-[-0.02em] text-white md:text-[48px]">
+          <h1 className="font-display text-[32px] font-semibold leading-[1.05] tracking-[-0.02em] text-white md:text-[38px]">
             Logs &amp; segredos
           </h1>
           <p className="mt-2 max-w-2xl text-[14.5px] text-zinc-400">

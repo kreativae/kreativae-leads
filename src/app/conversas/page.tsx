@@ -470,7 +470,7 @@ export default function ConversasPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="font-serif text-[40px] font-normal leading-[0.95] tracking-[-0.02em] text-white md:text-[48px]">
+        <h1 className="font-display text-[32px] font-semibold leading-[1.05] tracking-[-0.02em] text-white md:text-[38px]">
           Conversas
         </h1>
         <p className="mt-2 text-[14.5px] text-zinc-400">

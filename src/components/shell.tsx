@@ -88,7 +88,7 @@ function UserBlock({ me }: { me: Me | null }) {
   return (
     <div className="flex items-center gap-2.5 rounded-xl px-1.5 py-1.5">
       <Link href="/conta" className="flex min-w-0 flex-1 items-center gap-2.5">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-white font-serif text-[18px] text-volt [html.light_&]:text-[#d1f64b]">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-white font-display text-[15px] font-semibold text-volt [html.light_&]:text-[#d1f64b]">
           {me.name.slice(0, 1).toUpperCase()}
         </div>
         <div className="min-w-0 flex-1">
@@ -828,7 +828,7 @@ function BotaoCriarCelular() {
                 className="fixed inset-x-0 bottom-0 z-[61] rounded-t-[24px] bg-sheet px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2.5"
               >
                 <div className="mx-auto mb-3 h-[5px] w-10 rounded-full bg-white/20" />
-                <h2 className="mb-2 px-1 font-serif text-[28px] leading-none text-white">Criar</h2>
+                <h2 className="mb-2 px-1 font-display text-[23px] font-semibold leading-none text-white">Criar</h2>
                 {CRIAR.map((c) => (
                   <Link key={c.href} href={c.href} role="menuitem" className="flex min-h-[52px] items-center gap-3 rounded-xl px-1">
                     <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-panel text-zinc-200 ring-1 ring-white/[0.08]">

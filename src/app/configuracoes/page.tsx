@@ -558,7 +558,7 @@ export default function ConfiguracoesPage() {
       <DebugFab visible={isOwner && panelEnabled} />
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-serif text-[40px] font-normal leading-[0.95] tracking-[-0.02em] text-white md:text-[48px]">
+          <h1 className="font-display text-[32px] font-semibold leading-[1.05] tracking-[-0.02em] text-white md:text-[38px]">
             Configurações
           </h1>
           <p className="mt-2 max-w-2xl text-[14.5px] text-zinc-400">

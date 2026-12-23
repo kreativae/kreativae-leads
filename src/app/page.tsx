@@ -210,7 +210,7 @@ export default async function HojePage() {
       <div className="flex flex-wrap items-end justify-between gap-5">
         <div>
           <div className="font-mono text-[11.5px] uppercase tracking-[0.08em] text-zinc-500">{dataHoje}</div>
-          <h1 className="mt-2 font-serif text-[46px] leading-[0.95] tracking-[-0.02em] text-white md:text-[60px]">
+          <h1 className="mt-2 font-display text-[36px] font-semibold leading-[1.05] tracking-[-0.02em] text-white md:text-[46px]">
             {saudacao}, {primeiroNome}.
           </h1>
           <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-zinc-400">
@@ -246,7 +246,7 @@ export default async function HojePage() {
             className={`group px-5 py-4 hover:bg-raised ${i > 0 ? "md:border-l" : ""} ${i % 2 === 1 ? "border-l md:border-l" : ""} ${i > 1 ? "border-t md:border-t-0" : ""} border-white/[0.08]`}
           >
             <div className="text-[12.5px] text-zinc-500">{k.label}</div>
-            <div className="mt-1 font-serif text-[40px] leading-none tracking-[-0.01em] text-white tabular-nums">
+            <div className="mt-1 font-display text-[34px] font-semibold leading-none tracking-[-0.01em] text-white tabular-nums">
               {k.valor.toLocaleString("pt-BR")}
             </div>
             <div className="mt-1.5 text-[12px] text-zinc-500">{k.sub}</div>
@@ -254,12 +254,12 @@ export default async function HojePage() {
         ))}
         <Link href="/clientes" className="col-span-2 bg-[#0f100c] px-5 py-4 text-[#f2f2ec] md:col-span-1 [html:not(.light)_&]:bg-[#1c2010]">
           <div className="text-[12.5px] text-[#9ea195]">Fechados</div>
-          <div className="mt-1 font-serif text-[40px] leading-none text-[#d1f64b] tabular-nums">{fechados.toLocaleString("pt-BR")}</div>
+          <div className="mt-1 font-display text-[34px] font-semibold leading-none text-[#d1f64b] tabular-nums">{fechados.toLocaleString("pt-BR")}</div>
           <div className="mt-1.5 text-[12px] text-[#9ea195]">viraram cliente</div>
         </Link>
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(340px,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(340px,1fr)]">
         {/* Fila de hoje */}
         <section className="rounded-2xl border border-white/[0.08] bg-panel">
           <div className="flex items-baseline justify-between px-5 pb-3 pt-5">
@@ -363,7 +363,7 @@ export default async function HojePage() {
                   <Link href={`/leads`} className="flex items-center gap-2 text-[13px]">
                     <span className={`h-2.5 w-2.5 rounded-[3px] ${COR_ETAPA[s.key] ?? "bg-zinc-600"}`} />
                     <span className="flex-1 text-zinc-400">{s.label}</span>
-                    <span className="font-mono text-[12.5px] text-white tabular-nums">{(porStatus.get(s.key) ?? 0).toLocaleString("pt-BR")}</span>
+                    <span className="font-display text-[13.5px] font-semibold text-white tabular-nums">{(porStatus.get(s.key) ?? 0).toLocaleString("pt-BR")}</span>
                   </Link>
                 </li>
               ))}

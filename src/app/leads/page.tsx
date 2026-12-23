@@ -394,7 +394,7 @@ function LeadsApp() {
     <div className="space-y-6">
       <div className="flex flex-col items-start gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
         <div>
-          <h1 className="font-serif text-[40px] font-normal leading-[0.95] tracking-[-0.02em] text-white md:text-[48px]">
+          <h1 className="font-display text-[32px] font-semibold leading-[1.05] tracking-[-0.02em] text-white md:text-[38px]">
             Leads
           </h1>
           <p className="mt-2 text-[14.5px] text-zinc-400">
