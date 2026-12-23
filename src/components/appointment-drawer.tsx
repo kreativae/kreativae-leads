@@ -1,8 +1,8 @@
 "use client";
 
-import { Portal } from "./ui/overlay";
+import { Portal, useArmadilhaFoco } from "./ui/overlay";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
   AlertTriangle,
@@ -88,6 +88,9 @@ export function AppointmentDrawer({
   onChanged: () => void;
 }) {
   const novo = !appointment;
+  // Kreativ.ae - Digital Agency — Esc fecha, como nos outros painéis.
+  const painel = useRef<HTMLElement>(null);
+  useArmadilhaFoco(painel, true, onClose);
   const inicio0 = appointment
     ? new Date(appointment.startsAt)
     : (rascunho?.startsAt ?? proximaHoraCheia());
@@ -257,11 +260,15 @@ export function AppointmentDrawer({
         className="fixed inset-0 z-[70] bg-[var(--scrim)] backdrop-blur-[3px]"
       />
       <motion.aside
+        ref={painel}
+        data-kr-overlay
+        aria-modal="true"
+        tabIndex={-1}
         initial={{ x: 24, opacity: 0 }}
         animate={{ x: 0, opacity: 1 }}
         exit={{ x: 24, opacity: 0 }}
         transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-        className="kr-sheet fixed z-[71] flex flex-col bg-sheet"
+        className="kr-sheet fixed z-[71] flex flex-col bg-sheet outline-none"
         role="dialog"
         aria-label={novo ? "Novo compromisso" : "Compromisso"}
       >
@@ -297,7 +304,8 @@ export function AppointmentDrawer({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fechar"
+            aria-label="Fechar (Esc)"
+            title="Fechar (Esc)"
             className="text-zinc-500 hover:text-white"
           >
             <X className="h-5 w-5" />

@@ -57,7 +57,7 @@ const FOCAVEIS =
   'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
 /** Esc fecha, Tab circula dentro, ⌘↵ confirma; ao fechar o foco volta para quem abriu. */
-function useArmadilhaFoco(
+export function useArmadilhaFoco(
   ref: React.RefObject<HTMLElement | null>,
   ativo: boolean,
   onClose: () => void,
